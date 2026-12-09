@@ -56,6 +56,38 @@ summary: 文件与文件系统的抽象、文件属性与操作、目录结构�
 
 路径解析：从根目录逐级查目录项，找到目标 inode。
 
+<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：路径解析逐级查目录项得到 inode">
+<text class="th" x="380" y="34" text-anchor="middle">路径解析：一级一级查目录项</text>
+<text class="tm" x="380" y="64" text-anchor="middle">/home/user/a.txt</text>
+<rect class="b1" x="30" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="110" y="106" text-anchor="middle" dominant-baseline="middle">根目录 inode</text>
+<text class="ts" x="110" y="126" text-anchor="middle" dominant-baseline="middle">固定已知</text>
+<line class="l" x1="190" y1="113" x2="210" y2="113" marker-end="url(#arr)"/>
+<rect class="b2" x="210" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="290" y="106" text-anchor="middle" dominant-baseline="middle">查 home</text>
+<text class="ts" x="290" y="126" text-anchor="middle" dominant-baseline="middle">得到 inode 号</text>
+<line class="l" x1="370" y1="113" x2="390" y2="113" marker-end="url(#arr)"/>
+<rect class="b2" x="390" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="470" y="106" text-anchor="middle" dominant-baseline="middle">查 user</text>
+<text class="ts" x="470" y="126" text-anchor="middle" dominant-baseline="middle">得到 inode 号</text>
+<line class="la" x1="550" y1="113" x2="570" y2="113" marker-end="url(#arr-a)"/>
+<rect class="b3" x="570" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="650" y="106" text-anchor="middle" dominant-baseline="middle">查 a.txt</text>
+<text class="ts" x="650" y="126" text-anchor="middle" dominant-baseline="middle">得到文件 inode</text>
+<text class="ts" x="380" y="166" text-anchor="middle">每一级都要读一次目录文件、再读一次 inode</text>
+<rect class="bg" x="40" y="180" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="198" text-anchor="middle" dominant-baseline="middle">所以路径越深，open 的开销越大——这是 dentry 缓存存在的原因</text>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">inode 里没有文件名：名字在目录项里，这是硬链接能成立的前提</text>
+</svg>
+<figcaption>图 2：文件名属于目录项，不属于 inode——想通这点，硬链接就不难理解</figcaption>
+</figure>
+
+这个过程有两个值得记住的推论：
+
+- **路径越深，`open` 的开销越大**，因为每一级都要读目录文件再读 inode。这正是内核维护 dentry（目录项）缓存的原因；
+- **inode 里并不存文件名**——名字存在目录项里，inode 只存属性和数据块位置。想通这一点，硬链接就不难理解了：两个目录项指向同一个 inode，所以它们是完全平等的，删掉任意一个另一个照样能用。
+
 ## 三、inode
 
 inode 存：文件类型、权限、大小、时间戳、链接计数、数据块地址。

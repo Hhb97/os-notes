@@ -18,8 +18,36 @@ summary: 死锁四个必要条件、预防/避免/检测/恢复策略，以及�
 3. **不可剥夺**：已分配资源不能强行抢走；
 4. **循环等待**：存在进程—资源的环形链。
 
+<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：资源分配图中进程与资源构成的环形等待">
+<text class="th" x="380" y="34" text-anchor="middle">资源分配图里的环 = 循环等待</text>
+<rect class="b1" x="160" y="70" width="110" height="40" rx="9"/>
+<text class="tb" x="215" y="90" text-anchor="middle" dominant-baseline="middle">P1</text>
+<text class="ts" x="325" y="82" text-anchor="middle">请求</text>
+<line class="la" x1="270" y1="90" x2="380" y2="90" marker-end="url(#arr-a)"/>
+<rect class="b3" x="380" y="70" width="110" height="40" rx="9"/>
+<text class="tb" x="435" y="90" text-anchor="middle" dominant-baseline="middle">R1</text>
+<text class="ts" x="500" y="138" dominant-baseline="middle">已分配</text>
+<line class="l" x1="435" y1="110" x2="435" y2="158" marker-end="url(#arr)"/>
+<rect class="b1" x="380" y="158" width="110" height="40" rx="9"/>
+<text class="tb" x="435" y="178" text-anchor="middle" dominant-baseline="middle">P2</text>
+<text class="ts" x="325" y="170" text-anchor="middle">请求</text>
+<line class="la" x1="380" y1="178" x2="270" y2="178" marker-end="url(#arr-a)"/>
+<rect class="b3" x="160" y="158" width="110" height="40" rx="9"/>
+<text class="tb" x="215" y="178" text-anchor="middle" dominant-baseline="middle">R2</text>
+<text class="ts" x="110" y="138" dominant-baseline="middle">已分配</text>
+<line class="l" x1="215" y1="158" x2="215" y2="110" marker-end="url(#arr)"/>
+<rect class="bg" x="40" y="210" width="680" height="28" rx="9"/>
+<text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">每类资源只有一个实例时，有环就是死锁；多实例时环只是必要条件</text>
+</svg>
+<figcaption>图 2：画出资源分配图，循环等待就从抽象条件变成看得见的环</figcaption>
+</figure>
+
+四个条件里最直观的是**循环等待**——画出资源分配图，它就从抽象条件变成一个看得见的环。
+
 > [!TIP] 记忆法
 > 「互、占、不、环」四个字，破坏任一条件就不会死锁。
+> 注意有环不一定死锁：**每类资源只有一个实例时，有环就是死锁**；若某类资源有多个实例，环只是必要条件，还要看能不能找到安全序列。
 
 <figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：银行家算法的请求检查流程">

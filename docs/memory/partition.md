@@ -49,8 +49,36 @@ summary: 连续分配管理：单一分区、固定分区与动态分区，内�
 
 **外部碎片**：总空闲空间足够，但不连续，无法容纳新进程。
 
+<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：内部碎片在已分配块内部，外部碎片在块与块之间">
+<text class="th" x="380" y="34" text-anchor="middle">内部碎片在块里面，外部碎片在块之间</text>
+<text class="ts" x="40" y="80" dominant-baseline="middle">固定分区</text>
+<rect class="b2" x="150" y="62" width="130" height="36" rx="7"/>
+<text class="ts" x="215" y="80" text-anchor="middle" dominant-baseline="middle">进程 8KB</text>
+<rect class="b4" x="280" y="62" width="50" height="36" rx="7"/>
+<text class="ts" x="305" y="80" text-anchor="middle" dominant-baseline="middle">浪费</text>
+<text class="ts" x="350" y="80" dominant-baseline="middle">分区 10KB，内部碎片 2KB</text>
+<text class="ts" x="40" y="150" dominant-baseline="middle">动态分区</text>
+<rect class="b2" x="150" y="132" width="100" height="36" rx="7"/>
+<text class="ts" x="200" y="150" text-anchor="middle" dominant-baseline="middle">进程 A</text>
+<rect class="b4" x="250" y="132" width="50" height="36" rx="7"/>
+<text class="ts" x="275" y="150" text-anchor="middle" dominant-baseline="middle">空 2K</text>
+<rect class="b2" x="300" y="132" width="120" height="36" rx="7"/>
+<text class="ts" x="360" y="150" text-anchor="middle" dominant-baseline="middle">进程 B</text>
+<rect class="b4" x="420" y="132" width="50" height="36" rx="7"/>
+<text class="ts" x="445" y="150" text-anchor="middle" dominant-baseline="middle">空 3K</text>
+<rect class="b2" x="470" y="132" width="100" height="36" rx="7"/>
+<text class="ts" x="520" y="150" text-anchor="middle" dominant-baseline="middle">进程 C</text>
+<text class="ts" x="590" y="150" dominant-baseline="middle">共 5K 但不连续</text>
+<rect class="bg" x="40" y="186" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="202" text-anchor="middle" dominant-baseline="middle">内部碎片靠减小分区粒度解决，外部碎片靠紧凑或分页解决</text>
+</svg>
+<figcaption>图 2：分不清时就看位置——在已分配块里面是内部，在块之间是外部</figcaption>
+</figure>
+
 > [!TIP] 区分技巧
 > 碎片在「已分配块内部」是内部；在「块之间」是外部。
+> 两者的解法也不同：**内部碎片靠减小分配粒度**（分区分得更细、页分得更小），**外部碎片靠紧凑或分页**（把分散的空闲合并，或干脆不要求连续）。分页之所以能消除外部碎片，正是因为它放弃了"进程必须占一块连续物理内存"这个前提。
 
 ## 三、放置算法
 
