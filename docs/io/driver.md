@@ -56,6 +56,33 @@ summary: I/O 系统的层次结构、设备驱动程序的作用与设备独立�
 - 处理中断与错误；
 - 管理 DMA 缓冲区与队列。
 
+<figure class="fig">
+<svg viewBox="0 0 760 270" class="dg" role="img" aria-label="图 2：同一个 read 调用由设备独立层分发到不同驱动">
+<text class="th" x="380" y="34" text-anchor="middle">设备独立性：同一个 read()，不同的驱动</text>
+<rect class="b1" x="280" y="60" width="200" height="40" rx="9"/>
+<text class="tm" x="380" y="80" text-anchor="middle" dominant-baseline="middle">read(fd, buf, n)</text>
+<line class="l" x1="380" y1="100" x2="380" y2="122" marker-end="url(#arr)"/>
+<rect class="b2" x="240" y="124" width="280" height="40" rx="9"/>
+<text class="ts" x="380" y="144" text-anchor="middle" dominant-baseline="middle">设备独立层：按 fd 找到驱动</text>
+<line class="la" x1="300" y1="164" x2="190" y2="188" marker-end="url(#arr-a)"/>
+<line class="la" x1="380" y1="164" x2="380" y2="188" marker-end="url(#arr-a)"/>
+<line class="la" x1="460" y1="164" x2="570" y2="188" marker-end="url(#arr-a)"/>
+<rect class="b3" x="90" y="190" width="180" height="36" rx="8"/>
+<text class="ts" x="180" y="208" text-anchor="middle" dominant-baseline="middle">磁盘驱动</text>
+<rect class="b3" x="290" y="190" width="180" height="36" rx="8"/>
+<text class="ts" x="380" y="208" text-anchor="middle" dominant-baseline="middle">终端驱动</text>
+<rect class="b3" x="490" y="190" width="180" height="36" rx="8"/>
+<text class="ts" x="580" y="208" text-anchor="middle" dominant-baseline="middle">网卡驱动</text>
+<rect class="bg" x="40" y="236" width="680" height="28" rx="9"/>
+<text class="ts" x="380" y="250" text-anchor="middle" dominant-baseline="middle">应用不用知道背后是什么设备，这是 UNIX「一切皆文件」的基础</text>
+</svg>
+<figcaption>图 2：设备独立层挡住了差异，驱动才是真正懂硬件的那一层</figcaption>
+</figure>
+
+**驱动存在的意义，是让上层不必知道硬件差异。** 应用调一个 `read()`，设备独立层按 fd 找到对应的驱动，剩下的寄存器操作、命令格式、中断处理全由驱动封装。
+
+这正是 UNIX「一切皆文件」能成立的基础——磁盘、终端、网卡、甚至管道，在应用眼里都是可以 `read` / `write` 的 fd。
+
 ## 三、设备分类
 
 | 类型 | 特点 | 例子 |

@@ -21,6 +21,37 @@ summary: 操作系统易混概念对比：进程/线程、互斥/同步、死锁
 | 抢占 vs 非抢占 | 能否中途剥夺 CPU |
 
 <figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：几组易混概念各自比较的维度">
+<text class="th" x="380" y="34" text-anchor="middle">易混概念：先确认在比哪个维度</text>
+<rect class="b1" x="40" y="60" width="160" height="70" rx="9"/>
+<text class="tb" x="120" y="80" text-anchor="middle" dominant-baseline="middle">进程 vs 线程</text>
+<text class="ts" x="120" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="120" y="118" text-anchor="middle" dominant-baseline="middle">分配 vs 调度单位</text>
+<rect class="b2" x="215" y="60" width="160" height="70" rx="9"/>
+<text class="tb" x="295" y="80" text-anchor="middle" dominant-baseline="middle">互斥 vs 同步</text>
+<text class="ts" x="295" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="295" y="118" text-anchor="middle" dominant-baseline="middle">排他 vs 先后</text>
+<rect class="b3" x="390" y="60" width="160" height="70" rx="9"/>
+<text class="tb" x="470" y="80" text-anchor="middle" dominant-baseline="middle">死锁 vs 饥饿</text>
+<text class="ts" x="470" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="470" y="118" text-anchor="middle" dominant-baseline="middle">全停 vs 等太久</text>
+<rect class="b5" x="565" y="60" width="165" height="70" rx="9"/>
+<text class="tb" x="647" y="80" text-anchor="middle" dominant-baseline="middle">缺页 vs 交换</text>
+<text class="ts" x="647" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="647" y="118" text-anchor="middle" dominant-baseline="middle">单页 vs 整进程</text>
+<text class="ta" x="380" y="158" text-anchor="middle">答不上来时，先问「这两个在比什么」，而不是硬背区别</text>
+<rect class="bg" x="40" y="174" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="192" text-anchor="middle" dominant-baseline="middle">很多「区别」其实是不同维度的东西，根本不构成对立</text>
+<text class="ts" x="380" y="212" text-anchor="middle" dominant-baseline="middle">比如 TLB 和页缓存：一个缓存地址映射，一个缓存文件内容，各管各的</text>
+</svg>
+<figcaption>图 2：先找到比较的维度，区别自然就出来了</figcaption>
+</figure>
+
+**记忆这些对比的关键，是先确认「在比哪个维度」。** 进程和线程比的是"资源分配单位 vs 调度单位"，互斥和同步比的是"排他 vs 先后"——维度找对了，区别自然就出来了，不需要硬背。
+
+而且很多所谓的"区别"其实是**不同维度的东西**，根本不构成对立。比如 TLB 和页缓存：一个缓存地址映射、一个缓存文件内容，各管各的，没有可比性。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：易混概念的四个板块">
 <text class="ts" x="380" y="24" text-anchor="middle">对比记忆比孤立记忆牢靠</text>
 <rect class="b1" x="25" y="66" width="125" height="44" rx="9"/>

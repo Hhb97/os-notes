@@ -2,6 +2,167 @@
 """操作系统：文件分配、磁盘、I/O 与复习 6 篇。"""
 from pagegen import write, fig
 
+# 页内第二张图：手写 SVG（pagegen.fig 只支持单行方块流程图）。
+# 注意 <figure> 内部不能有空行，check.py 会校验。
+FIG_INODE_INDEX = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：混合索引的直接块、一级间接与二级间接各能寻址多大">
+<text class="th" x="380" y="34" text-anchor="middle">混合索引：直接 + 一级间接 + 二级间接</text>
+<rect class="b1" x="40" y="60" width="150" height="128" rx="9"/>
+<text class="tb" x="115" y="124" text-anchor="middle" dominant-baseline="middle">inode</text>
+<line class="l" x1="190" y1="78" x2="220" y2="78" marker-end="url(#arr)"/>
+<rect class="b2" x="220" y="60" width="230" height="36" rx="7"/>
+<text class="ts" x="335" y="78" text-anchor="middle" dominant-baseline="middle">12 个直接块</text>
+<text class="tm" x="470" y="78" dominant-baseline="middle">12 × 4KB = 48 KB</text>
+<line class="l" x1="190" y1="124" x2="220" y2="124" marker-end="url(#arr)"/>
+<rect class="b3" x="220" y="106" width="230" height="36" rx="7"/>
+<text class="ts" x="335" y="124" text-anchor="middle" dominant-baseline="middle">1 个一级间接</text>
+<text class="tm" x="470" y="124" dominant-baseline="middle">1024 × 4KB = 4 MB</text>
+<line class="la" x1="190" y1="170" x2="220" y2="170" marker-end="url(#arr-a)"/>
+<rect class="b5" x="220" y="152" width="230" height="36" rx="7"/>
+<text class="ts" x="335" y="170" text-anchor="middle" dominant-baseline="middle">1 个二级间接</text>
+<text class="tm" x="470" y="170" dominant-baseline="middle">1024² × 4KB = 4 GB</text>
+<rect class="bg" x="40" y="200" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">块 4KB、地址 4B 时，一个块能放 1024 个地址——这是乘数的来源</text>
+<text class="ts" x="380" y="234" text-anchor="middle" dominant-baseline="middle">小文件只用直接块，一次寻址就到；大文件才付间接的代价</text>
+</svg>
+<figcaption>图 2：小文件快、大文件也能撑住——混合索引就是为这两头设计的</figcaption>
+</figure>'''
+
+FIG_RAID = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：RAID 0 条带、RAID 1 镜像与 RAID 5 分布校验的数据布局">
+<text class="th" x="380" y="34" text-anchor="middle">RAID 0 / 1 / 5 的数据怎么放</text>
+<text class="ts" x="40" y="75" dominant-baseline="middle">RAID 0</text>
+<rect class="b2" x="140" y="58" width="110" height="34" rx="7"/>
+<text class="tm" x="195" y="75" text-anchor="middle" dominant-baseline="middle">A1</text>
+<rect class="b2" x="260" y="58" width="110" height="34" rx="7"/>
+<text class="tm" x="315" y="75" text-anchor="middle" dominant-baseline="middle">A2</text>
+<rect class="b2" x="380" y="58" width="110" height="34" rx="7"/>
+<text class="tm" x="435" y="75" text-anchor="middle" dominant-baseline="middle">A3</text>
+<text class="ts" x="510" y="75" dominant-baseline="middle">条带，无冗余，坏一块全完</text>
+<text class="ts" x="40" y="121" dominant-baseline="middle">RAID 1</text>
+<rect class="b3" x="140" y="104" width="110" height="34" rx="7"/>
+<text class="tm" x="195" y="121" text-anchor="middle" dominant-baseline="middle">A1</text>
+<rect class="b3" x="260" y="104" width="110" height="34" rx="7"/>
+<text class="tm" x="315" y="121" text-anchor="middle" dominant-baseline="middle">A1 副本</text>
+<text class="ts" x="510" y="121" dominant-baseline="middle">镜像，容量只剩一半</text>
+<text class="ts" x="40" y="167" dominant-baseline="middle">RAID 5</text>
+<rect class="b5" x="140" y="150" width="110" height="34" rx="7"/>
+<text class="tm" x="195" y="167" text-anchor="middle" dominant-baseline="middle">A1</text>
+<rect class="b5" x="260" y="150" width="110" height="34" rx="7"/>
+<text class="tm" x="315" y="167" text-anchor="middle" dominant-baseline="middle">A2</text>
+<rect class="b4" x="380" y="150" width="110" height="34" rx="7"/>
+<text class="tm" x="435" y="167" text-anchor="middle" dominant-baseline="middle">P 校验</text>
+<text class="ts" x="510" y="167" dominant-baseline="middle">校验分散，坏一块可重建</text>
+<rect class="bg" x="40" y="190" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="206" text-anchor="middle" dominant-baseline="middle">RAID 5 写要「读旧数据+读旧校验+写新数据+写新校验」，所以写性能偏低</text>
+<text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">RAID 不是备份：误删会同步到所有盘</text>
+</svg>
+<figcaption>图 2：RAID 5 的"写惩罚"就来自那一次读改写</figcaption>
+</figure>'''
+
+FIG_DEVICE_INDEP = '''<figure class="fig">
+<svg viewBox="0 0 760 270" class="dg" role="img" aria-label="图 2：同一个 read 调用由设备独立层分发到不同驱动">
+<text class="th" x="380" y="34" text-anchor="middle">设备独立性：同一个 read()，不同的驱动</text>
+<rect class="b1" x="280" y="60" width="200" height="40" rx="9"/>
+<text class="tm" x="380" y="80" text-anchor="middle" dominant-baseline="middle">read(fd, buf, n)</text>
+<line class="l" x1="380" y1="100" x2="380" y2="122" marker-end="url(#arr)"/>
+<rect class="b2" x="240" y="124" width="280" height="40" rx="9"/>
+<text class="ts" x="380" y="144" text-anchor="middle" dominant-baseline="middle">设备独立层：按 fd 找到驱动</text>
+<line class="la" x1="300" y1="164" x2="190" y2="188" marker-end="url(#arr-a)"/>
+<line class="la" x1="380" y1="164" x2="380" y2="188" marker-end="url(#arr-a)"/>
+<line class="la" x1="460" y1="164" x2="570" y2="188" marker-end="url(#arr-a)"/>
+<rect class="b3" x="90" y="190" width="180" height="36" rx="8"/>
+<text class="ts" x="180" y="208" text-anchor="middle" dominant-baseline="middle">磁盘驱动</text>
+<rect class="b3" x="290" y="190" width="180" height="36" rx="8"/>
+<text class="ts" x="380" y="208" text-anchor="middle" dominant-baseline="middle">终端驱动</text>
+<rect class="b3" x="490" y="190" width="180" height="36" rx="8"/>
+<text class="ts" x="580" y="208" text-anchor="middle" dominant-baseline="middle">网卡驱动</text>
+<rect class="bg" x="40" y="236" width="680" height="28" rx="9"/>
+<text class="ts" x="380" y="250" text-anchor="middle" dominant-baseline="middle">应用不用知道背后是什么设备，这是 UNIX「一切皆文件」的基础</text>
+</svg>
+<figcaption>图 2：设备独立层挡住了差异，驱动才是真正懂硬件的那一层</figcaption>
+</figure>'''
+
+FIG_BUFFERING = '''<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：单缓冲、双缓冲与循环缓冲在并行度上的差别">
+<text class="th" x="380" y="34" text-anchor="middle">单缓冲 / 双缓冲 / 循环缓冲：能不能同时读写</text>
+<text class="ts" x="40" y="75" dominant-baseline="middle">单缓冲</text>
+<rect class="b4" x="150" y="58" width="200" height="34" rx="7"/>
+<text class="ts" x="250" y="75" text-anchor="middle" dominant-baseline="middle">一块缓冲</text>
+<text class="ts" x="380" y="75" dominant-baseline="middle">写的时候不能读，串行</text>
+<text class="ts" x="40" y="127" dominant-baseline="middle">双缓冲</text>
+<rect class="b3" x="150" y="110" width="95" height="34" rx="7"/>
+<text class="ts" x="197" y="127" text-anchor="middle" dominant-baseline="middle">缓冲A</text>
+<rect class="b3" x="255" y="110" width="95" height="34" rx="7"/>
+<text class="ts" x="302" y="127" text-anchor="middle" dominant-baseline="middle">缓冲B</text>
+<text class="ts" x="380" y="127" dominant-baseline="middle">一个写一个读，可重叠</text>
+<text class="ts" x="40" y="179" dominant-baseline="middle">循环缓冲</text>
+<rect class="b2" x="150" y="162" width="45" height="34" rx="7"/>
+<text class="tm" x="172" y="179" text-anchor="middle" dominant-baseline="middle">1</text>
+<rect class="b2" x="200" y="162" width="45" height="34" rx="7"/>
+<text class="tm" x="222" y="179" text-anchor="middle" dominant-baseline="middle">2</text>
+<rect class="b2" x="250" y="162" width="45" height="34" rx="7"/>
+<text class="tm" x="272" y="179" text-anchor="middle" dominant-baseline="middle">3</text>
+<rect class="b2" x="300" y="162" width="50" height="34" rx="7"/>
+<text class="tm" x="325" y="179" text-anchor="middle" dominant-baseline="middle">…</text>
+<text class="ts" x="380" y="179" dominant-baseline="middle">多槽位，适合连续流</text>
+<rect class="bg" x="40" y="200" width="680" height="30" rx="9"/>
+<text class="ts" x="380" y="215" text-anchor="middle" dominant-baseline="middle">缓冲解决的是速度/粒度不匹配，缓存解决的是重复访问——别混</text>
+</svg>
+<figcaption>图 2：加缓冲是为了让生产和消费能同时进行，不是为了"存起来"</figcaption>
+</figure>'''
+
+FIG_FORMULA_CARD = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：四类计算题各自的核心公式速查">
+<text class="th" x="380" y="34" text-anchor="middle">四类计算题，各记一组公式</text>
+<rect class="b1" x="40" y="56" width="330" height="80" rx="9"/>
+<text class="th" x="205" y="76" text-anchor="middle">调度</text>
+<text class="tm" x="205" y="100" text-anchor="middle" dominant-baseline="middle">周转 = 完成 - 到达</text>
+<text class="tm" x="205" y="122" text-anchor="middle" dominant-baseline="middle">等待 = 周转 - 服务</text>
+<rect class="b2" x="390" y="56" width="330" height="80" rx="9"/>
+<text class="th" x="555" y="76" text-anchor="middle">内存</text>
+<text class="tm" x="555" y="100" text-anchor="middle" dominant-baseline="middle">页号 = 地址 / 页大小</text>
+<text class="tm" x="555" y="122" text-anchor="middle" dominant-baseline="middle">物理址 = 页框×页大小 + 偏移</text>
+<rect class="b3" x="40" y="146" width="330" height="80" rx="9"/>
+<text class="th" x="205" y="166" text-anchor="middle">文件与磁盘</text>
+<text class="tm" x="205" y="190" text-anchor="middle" dominant-baseline="middle">访问 = 寻道+旋转+传输</text>
+<text class="tm" x="205" y="212" text-anchor="middle" dominant-baseline="middle">旋转 ≈ (60/转速)/2</text>
+<rect class="b5" x="390" y="146" width="330" height="80" rx="9"/>
+<text class="th" x="555" y="166" text-anchor="middle">死锁</text>
+<text class="tm" x="555" y="190" text-anchor="middle" dominant-baseline="middle">Need = Max - Allocation</text>
+<text class="tm" x="555" y="212" text-anchor="middle" dominant-baseline="middle">试分配后找安全序列</text>
+<text class="ts" x="380" y="242" text-anchor="middle">拿到题先判断属于哪一类，再套对应公式</text>
+</svg>
+<figcaption>图 2：公式本身不多，难在"这道题属于哪一类"</figcaption>
+</figure>'''
+
+FIG_CONFUSION_AXIS = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：几组易混概念各自比较的维度">
+<text class="th" x="380" y="34" text-anchor="middle">易混概念：先确认在比哪个维度</text>
+<rect class="b1" x="40" y="60" width="160" height="70" rx="9"/>
+<text class="tb" x="120" y="80" text-anchor="middle" dominant-baseline="middle">进程 vs 线程</text>
+<text class="ts" x="120" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="120" y="118" text-anchor="middle" dominant-baseline="middle">分配 vs 调度单位</text>
+<rect class="b2" x="215" y="60" width="160" height="70" rx="9"/>
+<text class="tb" x="295" y="80" text-anchor="middle" dominant-baseline="middle">互斥 vs 同步</text>
+<text class="ts" x="295" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="295" y="118" text-anchor="middle" dominant-baseline="middle">排他 vs 先后</text>
+<rect class="b3" x="390" y="60" width="160" height="70" rx="9"/>
+<text class="tb" x="470" y="80" text-anchor="middle" dominant-baseline="middle">死锁 vs 饥饿</text>
+<text class="ts" x="470" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="470" y="118" text-anchor="middle" dominant-baseline="middle">全停 vs 等太久</text>
+<rect class="b5" x="565" y="60" width="165" height="70" rx="9"/>
+<text class="tb" x="647" y="80" text-anchor="middle" dominant-baseline="middle">缺页 vs 交换</text>
+<text class="ts" x="647" y="102" text-anchor="middle" dominant-baseline="middle">比的是</text>
+<text class="ts" x="647" y="118" text-anchor="middle" dominant-baseline="middle">单页 vs 整进程</text>
+<text class="ta" x="380" y="158" text-anchor="middle">答不上来时，先问「这两个在比什么」，而不是硬背区别</text>
+<rect class="bg" x="40" y="174" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="192" text-anchor="middle" dominant-baseline="middle">很多「区别」其实是不同维度的东西，根本不构成对立</text>
+<text class="ts" x="380" y="212" text-anchor="middle" dominant-baseline="middle">比如 TLB 和页缓存：一个缓存地址映射，一个缓存文件内容，各管各的</text>
+</svg>
+<figcaption>图 2：先找到比较的维度，区别自然就出来了</figcaption>
+</figure>'''
+
 write(
  'file/allocation','进阶',['文件分配','连续分配','链式分配','索引分配','FAT'],
  '连续、链式与索引三种文件分配方式的空间利用、访问速度与可靠性比较。',
@@ -18,7 +179,12 @@ write(
    '| 索引分配 | 支持随机访问 | 索引块开销 |'),
   ('## 二、索引分配细节',
    '每个文件有索引块，存放数据块地址。大文件用多级索引、链接索引或混合索引（直接/间接地址）。\n\n'
-   '> [!TIP] 常考计算\n> 给定块大小与地址长度，求单级/多级索引支持的最大文件长度。'),
+   + FIG_INODE_INDEX + '\n\n'
+   '> [!TIP] 常考计算\n'
+   '> 给定块大小与地址长度，求混合索引支持的最大文件长度。关键是先算**一个块能放多少个地址**：'
+   '块 4 KB、地址 4 B 时就是 1024 个，后面所有倍数都从这个数来。\n'
+   '> 设计上的巧思在于：小文件只用直接块，一次寻址就能拿到数据；'
+   '只有大文件才需要多绕一两跳间接块。'),
   ('## 三、空闲空间管理',
    '- 空闲表/链表；\n'
    '- 位示图：每一位对应一个块，占用小、查找快；\n'
@@ -86,7 +252,12 @@ write(
    '| RAID 5 | 分布校验 | 高 | 中（写需读改写） |\n'
    '| RAID 6 | 双校验 | 高 | 较低 |\n'
    '| RAID 10 | 镜像+条带 | 高 | 高 |\n\n'
-   '> [!CAUTION] RAID 不是备份\n> 它防的是磁盘故障，不防误删除、勒索软件与人为错误。'),
+   + FIG_RAID + '\n\n'
+   'RAID 5 的「写性能中等」具体是怎么回事：改一个数据块，要先**读出旧数据**、**读出旧校验**，'
+   '算出新校验后再**写数据**、**写校验**——一次逻辑写变成四次物理 I/O，这就是所谓的"写惩罚"。\n\n'
+   '> [!CAUTION] RAID 不是备份\n'
+   '> 它防的是**磁盘故障**，不防误删除、勒索软件与人为错误——'
+   '你删掉的文件会被同步删到所有盘上。RAID 和备份解决的是两个不同的问题。'),
   ('## 三、可靠性指标',
    'MTBF（平均无故障时间）衡量可靠性，MTTR（平均修复时间）衡量可维护性。\n\n'
    '可用性 ≈ MTBF / (MTBF + MTTR)。'),
@@ -146,7 +317,12 @@ write(
    '- 初始化设备与寄存器；\n'
    '- 把读写请求转成设备命令；\n'
    '- 处理中断与错误；\n'
-   '- 管理 DMA 缓冲区与队列。'),
+   '- 管理 DMA 缓冲区与队列。\n\n'
+   + FIG_DEVICE_INDEP + '\n\n'
+   '**驱动存在的意义，是让上层不必知道硬件差异。** 应用调一个 `read()`，设备独立层按 fd 找到'
+   '对应的驱动，剩下的寄存器操作、命令格式、中断处理全由驱动封装。\n\n'
+   '这正是 UNIX「一切皆文件」能成立的基础——磁盘、终端、网卡、甚至管道，'
+   '在应用眼里都是可以 `read` / `write` 的 fd。'),
   ('## 三、设备分类',
    '| 类型 | 特点 | 例子 |\n| --- | --- | --- |\n'
    '| 块设备 | 按块寻址，可随机访问 | 磁盘 |\n'
@@ -214,7 +390,11 @@ write(
    '- **单缓冲**：生产者写入时消费者不能读；\n'
    '- **双缓冲**：一个写、一个读交替；\n'
    '- **循环缓冲**：用头尾指针管理多个槽位，适合连续流。\n\n'
-   '循环缓冲要处理满/空判断，常用「留一个空槽」区分。'),
+   + FIG_BUFFERING + '\n\n'
+   '三种形式的差别就是**生产和消费能不能同时进行**：单缓冲只能串行，双缓冲能一写一读重叠，'
+   '循环缓冲用多个槽位进一步吸收速度波动。\n\n'
+   '循环缓冲要处理满/空判断，常用「留一个空槽」区分：`head == tail` 为空，'
+   '`(tail+1) % n == head` 为满。'),
   ('## 三、DMA 缓冲',
    'DMA 期间：\n\n'
    '1. 缓冲区必须驻留内存，不能换出；\n'
@@ -278,7 +458,11 @@ write(
   ('## 三、文件与磁盘',
    '```text\n磁盘访问 = 寻道 + 旋转 + 传输\n旋转延迟 ≈ (60/转速)/2\n位示图大小 = 块数 / 8 字节\n索引最大文件 = 地址数 × 块大小\n```'),
   ('## 四、死锁',
-   '```text\nNeed = Max - Allocation\nRequest ≤ Need 且 Request ≤ Available\n试分配后存在安全序列 → 状态安全\n```'),
+   '```text\nNeed = Max - Allocation\nRequest ≤ Need 且 Request ≤ Available\n试分配后存在安全序列 → 状态安全\n```\n\n'
+   + FIG_FORMULA_CARD + '\n\n'
+   '公式本身都不多，**难点在于判断这道题属于哪一类**。看到"到达时间、服务时间"就是调度；'
+   '看到"页大小、逻辑地址"就是内存；看到"转速、磁道"就是磁盘；看到 Max / Allocation 就是死锁。\n\n'
+   '判断对了，剩下的只是代数。'),
  ],
  fig([(25,66,125,44,'调度','甘特图','b1'),(175,66,125,44,'内存','页表/置换','b2'),
       (325,66,125,44,'文件','分配/磁盘','b3'),(475,66,125,44,'死锁','银行家','b5'),
@@ -330,7 +514,12 @@ write(
    '| 进程 vs 线程 | 资源分配单位 vs 调度单位 |\n'
    '| 互斥 vs 同步 | 防止同时进入 vs 控制先后顺序 |\n'
    '| 死锁 vs 饥饿 | 谁都无法推进 vs 长期得不到服务 |\n'
-   '| 抢占 vs 非抢占 | 能否中途剥夺 CPU |'),
+   '| 抢占 vs 非抢占 | 能否中途剥夺 CPU |\n\n'
+   + FIG_CONFUSION_AXIS + '\n\n'
+   '**记忆这些对比的关键，是先确认「在比哪个维度」。** 进程和线程比的是"资源分配单位 vs 调度单位"，'
+   '互斥和同步比的是"排他 vs 先后"——维度找对了，区别自然就出来了，不需要硬背。\n\n'
+   '而且很多所谓的"区别"其实是**不同维度的东西**，根本不构成对立。'
+   '比如 TLB 和页缓存：一个缓存地址映射、一个缓存文件内容，各管各的，没有可比性。'),
   ('## 二、内存类',
    '| 对比 | 判断标准 |\n| --- | --- |\n'
    '| 内部碎片 vs 外部碎片 | 块内浪费 vs 块间浪费 |\n'

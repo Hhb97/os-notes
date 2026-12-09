@@ -52,8 +52,33 @@ summary: 连续、链式与索引三种文件分配方式的空间利用、访�
 
 每个文件有索引块，存放数据块地址。大文件用多级索引、链接索引或混合索引（直接/间接地址）。
 
+<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：混合索引的直接块、一级间接与二级间接各能寻址多大">
+<text class="th" x="380" y="34" text-anchor="middle">混合索引：直接 + 一级间接 + 二级间接</text>
+<rect class="b1" x="40" y="60" width="150" height="128" rx="9"/>
+<text class="tb" x="115" y="124" text-anchor="middle" dominant-baseline="middle">inode</text>
+<line class="l" x1="190" y1="78" x2="220" y2="78" marker-end="url(#arr)"/>
+<rect class="b2" x="220" y="60" width="230" height="36" rx="7"/>
+<text class="ts" x="335" y="78" text-anchor="middle" dominant-baseline="middle">12 个直接块</text>
+<text class="tm" x="470" y="78" dominant-baseline="middle">12 × 4KB = 48 KB</text>
+<line class="l" x1="190" y1="124" x2="220" y2="124" marker-end="url(#arr)"/>
+<rect class="b3" x="220" y="106" width="230" height="36" rx="7"/>
+<text class="ts" x="335" y="124" text-anchor="middle" dominant-baseline="middle">1 个一级间接</text>
+<text class="tm" x="470" y="124" dominant-baseline="middle">1024 × 4KB = 4 MB</text>
+<line class="la" x1="190" y1="170" x2="220" y2="170" marker-end="url(#arr-a)"/>
+<rect class="b5" x="220" y="152" width="230" height="36" rx="7"/>
+<text class="ts" x="335" y="170" text-anchor="middle" dominant-baseline="middle">1 个二级间接</text>
+<text class="tm" x="470" y="170" dominant-baseline="middle">1024² × 4KB = 4 GB</text>
+<rect class="bg" x="40" y="200" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">块 4KB、地址 4B 时，一个块能放 1024 个地址——这是乘数的来源</text>
+<text class="ts" x="380" y="234" text-anchor="middle" dominant-baseline="middle">小文件只用直接块，一次寻址就到；大文件才付间接的代价</text>
+</svg>
+<figcaption>图 2：小文件快、大文件也能撑住——混合索引就是为这两头设计的</figcaption>
+</figure>
+
 > [!TIP] 常考计算
-> 给定块大小与地址长度，求单级/多级索引支持的最大文件长度。
+> 给定块大小与地址长度，求混合索引支持的最大文件长度。关键是先算**一个块能放多少个地址**：块 4 KB、地址 4 B 时就是 1024 个，后面所有倍数都从这个数来。
+> 设计上的巧思在于：小文件只用直接块，一次寻址就能拿到数据；只有大文件才需要多绕一两跳间接块。
 
 ## 三、空闲空间管理
 
