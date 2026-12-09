@@ -53,7 +53,38 @@ summary: 缓冲与缓存的区别、单/双缓冲与循环缓冲，以及 DMA �
 - **双缓冲**：一个写、一个读交替；
 - **循环缓冲**：用头尾指针管理多个槽位，适合连续流。
 
-循环缓冲要处理满/空判断，常用「留一个空槽」区分。
+<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：单缓冲、双缓冲与循环缓冲在并行度上的差别">
+<text class="th" x="380" y="34" text-anchor="middle">单缓冲 / 双缓冲 / 循环缓冲：能不能同时读写</text>
+<text class="ts" x="40" y="75" dominant-baseline="middle">单缓冲</text>
+<rect class="b4" x="150" y="58" width="200" height="34" rx="7"/>
+<text class="ts" x="250" y="75" text-anchor="middle" dominant-baseline="middle">一块缓冲</text>
+<text class="ts" x="380" y="75" dominant-baseline="middle">写的时候不能读，串行</text>
+<text class="ts" x="40" y="127" dominant-baseline="middle">双缓冲</text>
+<rect class="b3" x="150" y="110" width="95" height="34" rx="7"/>
+<text class="ts" x="197" y="127" text-anchor="middle" dominant-baseline="middle">缓冲A</text>
+<rect class="b3" x="255" y="110" width="95" height="34" rx="7"/>
+<text class="ts" x="302" y="127" text-anchor="middle" dominant-baseline="middle">缓冲B</text>
+<text class="ts" x="380" y="127" dominant-baseline="middle">一个写一个读，可重叠</text>
+<text class="ts" x="40" y="179" dominant-baseline="middle">循环缓冲</text>
+<rect class="b2" x="150" y="162" width="45" height="34" rx="7"/>
+<text class="tm" x="172" y="179" text-anchor="middle" dominant-baseline="middle">1</text>
+<rect class="b2" x="200" y="162" width="45" height="34" rx="7"/>
+<text class="tm" x="222" y="179" text-anchor="middle" dominant-baseline="middle">2</text>
+<rect class="b2" x="250" y="162" width="45" height="34" rx="7"/>
+<text class="tm" x="272" y="179" text-anchor="middle" dominant-baseline="middle">3</text>
+<rect class="b2" x="300" y="162" width="50" height="34" rx="7"/>
+<text class="tm" x="325" y="179" text-anchor="middle" dominant-baseline="middle">…</text>
+<text class="ts" x="380" y="179" dominant-baseline="middle">多槽位，适合连续流</text>
+<rect class="bg" x="40" y="200" width="680" height="30" rx="9"/>
+<text class="ts" x="380" y="215" text-anchor="middle" dominant-baseline="middle">缓冲解决的是速度/粒度不匹配，缓存解决的是重复访问——别混</text>
+</svg>
+<figcaption>图 2：加缓冲是为了让生产和消费能同时进行，不是为了"存起来"</figcaption>
+</figure>
+
+三种形式的差别就是**生产和消费能不能同时进行**：单缓冲只能串行，双缓冲能一写一读重叠，循环缓冲用多个槽位进一步吸收速度波动。
+
+循环缓冲要处理满/空判断，常用「留一个空槽」区分：`head == tail` 为空，`(tail+1) % n == head` 为满。
 
 ## 三、DMA 缓冲
 

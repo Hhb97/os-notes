@@ -59,8 +59,42 @@ summary: 磁盘调度算法与 RAID 级别的读写性能、冗余能力与适�
 | RAID 6 | 双校验 | 高 | 较低 |
 | RAID 10 | 镜像+条带 | 高 | 高 |
 
+<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：RAID 0 条带、RAID 1 镜像与 RAID 5 分布校验的数据布局">
+<text class="th" x="380" y="34" text-anchor="middle">RAID 0 / 1 / 5 的数据怎么放</text>
+<text class="ts" x="40" y="75" dominant-baseline="middle">RAID 0</text>
+<rect class="b2" x="140" y="58" width="110" height="34" rx="7"/>
+<text class="tm" x="195" y="75" text-anchor="middle" dominant-baseline="middle">A1</text>
+<rect class="b2" x="260" y="58" width="110" height="34" rx="7"/>
+<text class="tm" x="315" y="75" text-anchor="middle" dominant-baseline="middle">A2</text>
+<rect class="b2" x="380" y="58" width="110" height="34" rx="7"/>
+<text class="tm" x="435" y="75" text-anchor="middle" dominant-baseline="middle">A3</text>
+<text class="ts" x="510" y="75" dominant-baseline="middle">条带，无冗余，坏一块全完</text>
+<text class="ts" x="40" y="121" dominant-baseline="middle">RAID 1</text>
+<rect class="b3" x="140" y="104" width="110" height="34" rx="7"/>
+<text class="tm" x="195" y="121" text-anchor="middle" dominant-baseline="middle">A1</text>
+<rect class="b3" x="260" y="104" width="110" height="34" rx="7"/>
+<text class="tm" x="315" y="121" text-anchor="middle" dominant-baseline="middle">A1 副本</text>
+<text class="ts" x="510" y="121" dominant-baseline="middle">镜像，容量只剩一半</text>
+<text class="ts" x="40" y="167" dominant-baseline="middle">RAID 5</text>
+<rect class="b5" x="140" y="150" width="110" height="34" rx="7"/>
+<text class="tm" x="195" y="167" text-anchor="middle" dominant-baseline="middle">A1</text>
+<rect class="b5" x="260" y="150" width="110" height="34" rx="7"/>
+<text class="tm" x="315" y="167" text-anchor="middle" dominant-baseline="middle">A2</text>
+<rect class="b4" x="380" y="150" width="110" height="34" rx="7"/>
+<text class="tm" x="435" y="167" text-anchor="middle" dominant-baseline="middle">P 校验</text>
+<text class="ts" x="510" y="167" dominant-baseline="middle">校验分散，坏一块可重建</text>
+<rect class="bg" x="40" y="190" width="680" height="42" rx="9"/>
+<text class="ts" x="380" y="206" text-anchor="middle" dominant-baseline="middle">RAID 5 写要「读旧数据+读旧校验+写新数据+写新校验」，所以写性能偏低</text>
+<text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">RAID 不是备份：误删会同步到所有盘</text>
+</svg>
+<figcaption>图 2：RAID 5 的"写惩罚"就来自那一次读改写</figcaption>
+</figure>
+
+RAID 5 的「写性能中等」具体是怎么回事：改一个数据块，要先**读出旧数据**、**读出旧校验**，算出新校验后再**写数据**、**写校验**——一次逻辑写变成四次物理 I/O，这就是所谓的"写惩罚"。
+
 > [!CAUTION] RAID 不是备份
-> 它防的是磁盘故障，不防误删除、勒索软件与人为错误。
+> 它防的是**磁盘故障**，不防误删除、勒索软件与人为错误——你删掉的文件会被同步删到所有盘上。RAID 和备份解决的是两个不同的问题。
 
 ## 三、可靠性指标
 

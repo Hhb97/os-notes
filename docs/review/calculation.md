@@ -74,6 +74,34 @@ Request ≤ Need 且 Request ≤ Available
 试分配后存在安全序列 → 状态安全
 ```
 
+<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：四类计算题各自的核心公式速查">
+<text class="th" x="380" y="34" text-anchor="middle">四类计算题，各记一组公式</text>
+<rect class="b1" x="40" y="56" width="330" height="80" rx="9"/>
+<text class="th" x="205" y="76" text-anchor="middle">调度</text>
+<text class="tm" x="205" y="100" text-anchor="middle" dominant-baseline="middle">周转 = 完成 - 到达</text>
+<text class="tm" x="205" y="122" text-anchor="middle" dominant-baseline="middle">等待 = 周转 - 服务</text>
+<rect class="b2" x="390" y="56" width="330" height="80" rx="9"/>
+<text class="th" x="555" y="76" text-anchor="middle">内存</text>
+<text class="tm" x="555" y="100" text-anchor="middle" dominant-baseline="middle">页号 = 地址 / 页大小</text>
+<text class="tm" x="555" y="122" text-anchor="middle" dominant-baseline="middle">物理址 = 页框×页大小 + 偏移</text>
+<rect class="b3" x="40" y="146" width="330" height="80" rx="9"/>
+<text class="th" x="205" y="166" text-anchor="middle">文件与磁盘</text>
+<text class="tm" x="205" y="190" text-anchor="middle" dominant-baseline="middle">访问 = 寻道+旋转+传输</text>
+<text class="tm" x="205" y="212" text-anchor="middle" dominant-baseline="middle">旋转 ≈ (60/转速)/2</text>
+<rect class="b5" x="390" y="146" width="330" height="80" rx="9"/>
+<text class="th" x="555" y="166" text-anchor="middle">死锁</text>
+<text class="tm" x="555" y="190" text-anchor="middle" dominant-baseline="middle">Need = Max - Allocation</text>
+<text class="tm" x="555" y="212" text-anchor="middle" dominant-baseline="middle">试分配后找安全序列</text>
+<text class="ts" x="380" y="242" text-anchor="middle">拿到题先判断属于哪一类，再套对应公式</text>
+</svg>
+<figcaption>图 2：公式本身不多，难在"这道题属于哪一类"</figcaption>
+</figure>
+
+公式本身都不多，**难点在于判断这道题属于哪一类**。看到"到达时间、服务时间"就是调度；看到"页大小、逻辑地址"就是内存；看到"转速、磁道"就是磁盘；看到 Max / Allocation 就是死锁。
+
+判断对了，剩下的只是代数。
+
 ## 例子：综合题
 
 ```text
