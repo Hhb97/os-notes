@@ -2,6 +2,151 @@
 """操作系统：调度 3 篇 + 同步互斥 3 篇。"""
 from pagegen import write, fig
 
+# 页内第二张图：手写 SVG（pagegen.fig 只支持单行方块流程图）。
+# 注意 <figure> 内部不能有空行，check.py 会校验。
+FIG_MLFQ = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：多级反馈队列的降级与升级规则">
+<text class="th" x="380" y="34" text-anchor="middle">多级反馈队列：降级靠用完时间片，升级靠等太久</text>
+<text class="ts" x="40" y="78" dominant-baseline="middle">新进程</text>
+<line class="l" x1="105" y1="78" x2="155" y2="78" marker-end="url(#arr)"/>
+<rect class="b4" x="160" y="60" width="400" height="36" rx="7"/>
+<text class="ts" x="360" y="78" text-anchor="middle" dominant-baseline="middle">Q1 高优先级 · 时间片 10ms</text>
+<rect class="b3" x="160" y="104" width="400" height="36" rx="7"/>
+<text class="ts" x="360" y="122" text-anchor="middle" dominant-baseline="middle">Q2 中优先级 · 时间片 20ms</text>
+<rect class="b2" x="160" y="148" width="400" height="36" rx="7"/>
+<text class="ts" x="360" y="166" text-anchor="middle" dominant-baseline="middle">Q3 低优先级 · 时间片 40ms / FCFS</text>
+<line class="la" x1="140" y1="166" x2="140" y2="92" marker-end="url(#arr-a)"/>
+<text class="ts" x="40" y="130" dominant-baseline="middle">等太久 → 升级</text>
+<line class="la" x1="565" y1="78" x2="592" y2="100" marker-end="url(#arr-a)"/>
+<line class="la" x1="565" y1="122" x2="592" y2="144" marker-end="url(#arr-a)"/>
+<text class="ts" x="600" y="110" dominant-baseline="middle">用完时间片降级</text>
+<rect class="bg" x="40" y="196" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="214" text-anchor="middle" dominant-baseline="middle">短作业在高优先级队列很快跑完，长作业逐级下沉，兼顾响应和吞吐</text>
+<text class="ts" x="380" y="234" text-anchor="middle" dominant-baseline="middle">aging 防止长作业饿死——这正是它比纯优先级调度好的地方</text>
+</svg>
+<figcaption>图 2：不需要预知运行时间，靠"跑得久就降级"自动识别长作业</figcaption>
+</figure>'''
+
+FIG_EDF_RMS = '''<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：RMS 按周期静态定优先级，EDF 按截止期动态定优先级">
+<text class="th" x="380" y="34" text-anchor="middle">EDF 与 RMS：优先级按什么定</text>
+<rect class="bg" x="40" y="56" width="330" height="110" rx="10"/>
+<text class="th" x="205" y="76" text-anchor="middle">RMS 静态</text>
+<rect class="b2" x="60" y="90" width="290" height="30" rx="7"/>
+<text class="ts" x="205" y="105" text-anchor="middle" dominant-baseline="middle">周期越短，优先级越高</text>
+<rect class="b2" x="60" y="128" width="290" height="30" rx="7"/>
+<text class="ts" x="205" y="143" text-anchor="middle" dominant-baseline="middle">优先级固定不变</text>
+<rect class="bg" x="390" y="56" width="330" height="110" rx="10"/>
+<text class="th" x="555" y="76" text-anchor="middle">EDF 动态</text>
+<rect class="b3" x="410" y="90" width="290" height="30" rx="7"/>
+<text class="ts" x="555" y="105" text-anchor="middle" dominant-baseline="middle">截止期越近，优先级越高</text>
+<rect class="b3" x="410" y="128" width="290" height="30" rx="7"/>
+<text class="ts" x="555" y="143" text-anchor="middle" dominant-baseline="middle">每次调度重新判断</text>
+<rect class="bg" x="40" y="178" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="196" text-anchor="middle" dominant-baseline="middle">RMS 实现简单、可预测，但 CPU 利用率上限约 69%</text>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">EDF 理论上能到 100%，代价是实现复杂、过载时行为难预测</text>
+</svg>
+<figcaption>图 2：静态优先级换可预测性，动态优先级换利用率</figcaption>
+</figure>'''
+
+FIG_GANTT = '''<figure class="fig">
+<svg viewBox="0 0 760 260" class="dg" role="img" aria-label="图 2：甘特图上周转时间、等待时间与服务时间的位置">
+<text class="th" x="380" y="34" text-anchor="middle">甘特图上的四个指标</text>
+<line class="la" x1="160" y1="80" x2="400" y2="80" marker-end="url(#arr-a)"/>
+<text class="ta" x="280" y="66" text-anchor="middle">周转时间 = 完成 - 到达</text>
+<rect class="b2" x="60" y="100" width="140" height="36" rx="7"/>
+<text class="tm" x="130" y="118" text-anchor="middle" dominant-baseline="middle">P1</text>
+<rect class="b3" x="200" y="100" width="200" height="36" rx="7"/>
+<text class="tm" x="300" y="118" text-anchor="middle" dominant-baseline="middle">P2</text>
+<rect class="b2" x="400" y="100" width="160" height="36" rx="7"/>
+<text class="tm" x="480" y="118" text-anchor="middle" dominant-baseline="middle">P3</text>
+<rect class="b5" x="560" y="100" width="140" height="36" rx="7"/>
+<text class="tm" x="630" y="118" text-anchor="middle" dominant-baseline="middle">P4</text>
+<line class="l" x1="60" y1="150" x2="720" y2="150"/>
+<line class="ld" x1="160" y1="90" x2="160" y2="180"/>
+<line class="ld" x1="400" y1="90" x2="400" y2="180"/>
+<text class="tm" x="60" y="168" text-anchor="middle">0</text>
+<text class="tm" x="200" y="168" text-anchor="middle">4</text>
+<text class="tm" x="560" y="168" text-anchor="middle">15</text>
+<text class="tm" x="700" y="168" text-anchor="middle">19</text>
+<line class="l" x1="160" y1="196" x2="200" y2="196"/>
+<text class="ts" x="180" y="212" text-anchor="middle">等待</text>
+<line class="l" x1="200" y1="196" x2="400" y2="196"/>
+<text class="ts" x="300" y="212" text-anchor="middle">运行（服务时间）</text>
+<rect class="bg" x="40" y="222" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="238" text-anchor="middle" dominant-baseline="middle">等待时间 = 周转时间 - 服务时间，别把服务时间当周转时间</text>
+</svg>
+<figcaption>图 2：周转从"到达"算起，不是从"开始运行"算起</figcaption>
+</figure>'''
+
+FIG_CRITICAL_SECTION = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：临界区代码的四段结构与各段职责">
+<text class="th" x="380" y="34" text-anchor="middle">临界区的四段结构</text>
+<rect class="b3" x="180" y="56" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="72" text-anchor="middle" dominant-baseline="middle">进入区 — 申请许可</text>
+<text class="ts" x="600" y="72" dominant-baseline="middle">互斥在这里保证</text>
+<rect class="b4" x="180" y="92" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="108" text-anchor="middle" dominant-baseline="middle">临界区 — 访问共享资源</text>
+<text class="ts" x="600" y="108" dominant-baseline="middle">必须尽量短</text>
+<rect class="b3" x="180" y="128" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="144" text-anchor="middle" dominant-baseline="middle">退出区 — 释放许可</text>
+<text class="ts" x="600" y="144" dominant-baseline="middle">漏了就死锁</text>
+<rect class="b2" x="180" y="164" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="180" text-anchor="middle" dominant-baseline="middle">剩余区 — 其他代码</text>
+<text class="ts" x="600" y="180" dominant-baseline="middle">不能影响别人</text>
+<rect class="bg" x="40" y="202" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">四项要求：互斥、前进、有限等待、临界区外不干扰</text>
+</svg>
+<figcaption>图 2：四项要求各管一段——缺哪一项，就是哪一段写错了</figcaption>
+</figure>'''
+
+FIG_SEM_MONITOR = '''<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：信号量由程序员保证互斥，管程由语言保证互斥">
+<text class="th" x="380" y="34" text-anchor="middle">信号量 vs 管程：谁来保证互斥</text>
+<rect class="bg" x="40" y="56" width="330" height="110" rx="10"/>
+<text class="th" x="205" y="76" text-anchor="middle">信号量</text>
+<rect class="b3" x="60" y="90" width="290" height="30" rx="7"/>
+<text class="ts" x="205" y="105" text-anchor="middle" dominant-baseline="middle">P/V 由程序员自己写</text>
+<rect class="b4" x="60" y="128" width="290" height="30" rx="7"/>
+<text class="ts" x="205" y="143" text-anchor="middle" dominant-baseline="middle">写漏一个就死锁</text>
+<rect class="bg" x="390" y="56" width="330" height="110" rx="10"/>
+<text class="th" x="555" y="76" text-anchor="middle">管程</text>
+<rect class="b2" x="410" y="90" width="290" height="30" rx="7"/>
+<text class="ts" x="555" y="105" text-anchor="middle" dominant-baseline="middle">互斥由编译器/语言保证</text>
+<rect class="b2" x="410" y="128" width="290" height="30" rx="7"/>
+<text class="ts" x="555" y="143" text-anchor="middle" dominant-baseline="middle">只需关心条件变量</text>
+<rect class="bg" x="40" y="178" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="196" text-anchor="middle" dominant-baseline="middle">信号量灵活但容易错：P 的顺序、V 的遗漏都会出问题</text>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">管程把互斥变成语言特性，Java 的 synchronized 就是这个思路</text>
+</svg>
+<figcaption>图 2：管程不是更强大，是把容易写错的那部分交给了编译器</figcaption>
+</figure>'''
+
+FIG_PRODUCER_CONSUMER = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：生产者消费者的三个信号量，以及 P 操作顺序颠倒导致死锁">
+<text class="th" x="380" y="34" text-anchor="middle">生产者—消费者：三个信号量的分工</text>
+<rect class="b2" x="40" y="60" width="210" height="60" rx="9"/>
+<text class="tb" x="145" y="80" text-anchor="middle" dominant-baseline="middle">mutex = 1</text>
+<text class="ts" x="145" y="102" text-anchor="middle" dominant-baseline="middle">缓冲区互斥</text>
+<rect class="b3" x="275" y="60" width="210" height="60" rx="9"/>
+<text class="tb" x="380" y="80" text-anchor="middle" dominant-baseline="middle">empty = n</text>
+<text class="ts" x="380" y="102" text-anchor="middle" dominant-baseline="middle">还有几个空位</text>
+<rect class="b5" x="510" y="60" width="210" height="60" rx="9"/>
+<text class="tb" x="615" y="80" text-anchor="middle" dominant-baseline="middle">full = 0</text>
+<text class="ts" x="615" y="102" text-anchor="middle" dominant-baseline="middle">已有几个产品</text>
+<rect class="bg" x="40" y="132" width="330" height="86" rx="10"/>
+<text class="th" x="205" y="152" text-anchor="middle">正确顺序</text>
+<text class="tm" x="205" y="176" text-anchor="middle" dominant-baseline="middle">P(empty); P(mutex);</text>
+<text class="tm" x="205" y="198" text-anchor="middle" dominant-baseline="middle">V(mutex); V(full);</text>
+<rect class="bg" x="390" y="132" width="330" height="86" rx="10"/>
+<text class="th" x="555" y="152" text-anchor="middle">颠倒 → 死锁</text>
+<text class="tm" x="555" y="176" text-anchor="middle" dominant-baseline="middle">P(mutex); P(empty);</text>
+<text class="ta" x="555" y="198" text-anchor="middle" dominant-baseline="middle">占着锁等空位</text>
+<text class="ts" x="380" y="238" text-anchor="middle">先同步（empty/full）后互斥（mutex），顺序不能反</text>
+</svg>
+<figcaption>图 2：互斥信号量一定在最内层——这是所有经典同步题的通用规则</figcaption>
+</figure>'''
+
 write(
  'scheduling/algorithms','进阶',['调度算法','FCFS','SJF','RR','优先级'],
  'FCFS、SJF、优先级与轮转调度的规则、优缺点与典型计算，理解抢占与非抢占的差异。',
@@ -22,7 +167,12 @@ write(
    '经验：略大于一次典型交互所需 CPU 时间。'),
   ('## 三、多级反馈队列',
    '多个就绪队列，优先级从高到低；新进程入高优先级队列，时间片用完降级；等待太久可升级（aging）。\n\n'
-   '> [!TIP] 为什么它好用\n> 短作业在高优先级快速完成，长作业逐步降级不霸占 CPU。'),
+   + FIG_MLFQ + '\n\n'
+   '> [!TIP] 为什么它好用\n'
+   '> 短作业在高优先级队列里很快跑完，长作业逐级下沉不霸占 CPU。'
+   '**而且它不需要预知运行时间**——这正是 SJF 做不到的：SJF 要你事先知道每个作业要跑多久，'
+   '多级反馈队列则靠"跑得久就降级"自动把长作业识别出来。\n'
+   '> aging（等太久升级）是防饿死的关键，少了它就退化成会饿死低优先级的普通优先级调度。'),
   ('## 四、性能指标',
    '```text\n周转时间 = 完成时刻 - 到达时刻\n带权周转 = 周转时间 / 服务时间\n等待时间 = 周转时间 - 服务时间\n响应比 = (等待 + 服务) / 服务\n```'),
  ],
@@ -81,7 +231,15 @@ write(
   ('## 二、EDF 与 RMS',
    '**EDF（最早截止期优先）**：动态优先级，截止期越近越优先。单核上可调度条件：`Σ U_i ≤ 1`。\n\n'
    '**RMS（速率单调）**：静态优先级，周期越短优先级越高。可调度充分条件：`Σ U_i ≤ n(2^(1/n)-1)`。\n\n'
-   '> [!NOTE] EDF 更灵活\n> EDF 利用率上限更高，但实现复杂；RMS 简单可预测。'),
+   + FIG_EDF_RMS + '\n\n'
+   '两者的根本差别是**优先级按什么定**：RMS 按周期（任务一确定就固定不变），'
+   'EDF 按当前截止期（每次调度都重新算）。\n\n'
+   'RMS 的可调度上限 `n(2^(1/n)-1)` 在 n 很大时趋近 **ln2 ≈ 0.69**，也就是 CPU 利用率超过约 69% 就'
+   '不保证能调度；EDF 理论上能到 100%。\n\n'
+   '> [!NOTE] 利用率高不等于更该选 EDF\n'
+   '> RMS 的价值在**可预测**：优先级固定，行为好分析，过载时也是低优先级任务先失效。'
+   'EDF 过载时的表现则比较糟——截止期临近的任务互相抢占，可能导致大批任务同时错过。'
+   '所以安全关键系统常用 RMS。'),
   ('## 三、多核调度',
    '- **负载平衡**：把任务分到空闲核；\n'
    '- **缓存亲和**：尽量让任务留在原核，减少 Cache 失效；\n'
@@ -141,7 +299,11 @@ write(
   '响应比 HRRN 兼顾等待时间与短作业，但每次调度都要重算。'],
  [
   ('## 一、四个指标',
-   '```text\n完成时刻 F_i\n周转时间 T_i = F_i - 到达时间 A_i\n等待时间 W_i = T_i - 服务时间 S_i\n带权周转 = T_i / S_i\n响应比 R = (等待时间 + 服务时间) / 服务时间\n```'),
+   '```text\n完成时刻 F_i\n周转时间 T_i = F_i - 到达时间 A_i\n等待时间 W_i = T_i - 服务时间 S_i\n带权周转 = T_i / S_i\n响应比 R = (等待时间 + 服务时间) / 服务时间\n```\n\n'
+   + FIG_GANTT + '\n\n'
+   '把指标画到甘特图上，关系就很清楚了：**周转时间从"到达"算起**（不是从开始运行算起），'
+   '它减去真正占用 CPU 的服务时间，剩下的才是等待时间。\n\n'
+   '最常见的错法就是把服务时间当成周转时间，或者忘了进程是在不同时刻到达的。'),
   ('## 二、计算步骤',
    '1. 按算法画出每个时间段的运行进程（甘特图）；\n'
    '2. 从图中读出每个进程完成时刻；\n'
@@ -208,7 +370,12 @@ write(
    '1. **互斥**：同一时刻最多一个进程在临界区；\n'
    '2. **前进**：临界区空时必须能选出一个进入者；\n'
    '3. **有限等待**：请求者不会无限等待；\n'
-   '4. **无关性**：临界区外进程不影响其他进程。'),
+   '4. **无关性**：临界区外进程不影响其他进程。\n\n'
+   + FIG_CRITICAL_SECTION + '\n\n'
+   '把代码分成四段之后，四项要求各自落在哪一段就清楚了：**互斥**由进入区和退出区配合保证，'
+   '**前进**要求临界区空时进入区不能把所有人都挡住，**有限等待**要求进入区不能让某个进程被无限插队，'
+   '**无关性**则是说剩余区的进程不该影响别人。\n\n'
+   '排查同步 bug 时也按这个分段看：死锁多半是退出区漏了释放，饥饿多半是进入区的选择策略有偏。'),
   ('## 二、软件方案 Peterson',
    '用两个数组 `flag[]` 与变量 `turn` 表达「我想进」和「轮到谁」。\n\n'
    '```c\nflag[i] = true; turn = j;\nwhile (flag[j] && turn == j);\n// critical section\nflag[i] = false;\n```\n\n'
@@ -283,7 +450,11 @@ write(
    '| 封装性 | 弱，全局可见 | 强，数据与操作封装 |\n'
    '| 正确性 | 依赖程序员 | 语言/运行时保证互斥 |\n'
    '| 灵活性 | 高 | 中 |\n'
-   '| 适用 | 内核、简单同步 | 高级语言并发编程 |'),
+   '| 适用 | 内核、简单同步 | 高级语言并发编程 |\n\n'
+   + FIG_SEM_MONITOR + '\n\n'
+   '核心差别是**谁来保证互斥**：信号量把 P/V 交给程序员，写漏一个 `V` 就永久死锁；'
+   '管程把互斥做进语言，进入管程自动加锁、离开自动释放，程序员只需要关心条件变量。\n\n'
+   'Java 的 `synchronized` 就是管程思路的直接体现——你不用写"释放"，出了代码块自动放。'),
   ('## 四、常见模式',
    '- 互斥：`P(mutex)...V(mutex)`；\n'
    '- 同步：用初值 0 的信号量等待事件；\n'
@@ -343,7 +514,14 @@ write(
    '三个信号量：`empty=N`、`full=0`、`mutex=1`。\n\n'
    '生产者：`P(empty) → P(mutex) → 放入 → V(mutex) → V(full)`\n\n'
    '消费者：`P(full) → P(mutex) → 取出 → V(mutex) → V(empty)`\n\n'
-   '> [!CAUTION] 顺序不能反\n> 先 P(mutex) 再 P(empty) 会在缓冲满时死锁：生产者持锁等待消费者，消费者拿不到锁。'),
+   + FIG_PRODUCER_CONSUMER + '\n\n'
+   '三个信号量分工明确：`mutex` 管**互斥**（同一时刻只有一个进程动缓冲区），'
+   '`empty` 和 `full` 管**同步**（有没有空位可放、有没有产品可取）。\n\n'
+   '> [!CAUTION] 顺序不能反\n'
+   '> 先 `P(mutex)` 再 `P(empty)`，会在缓冲满时死锁：生产者**拿着锁**去等空位，'
+   '而空位要消费者取走产品才会有，消费者却拿不到锁。两边互相等，谁都动不了。\n'
+   '> 记一条通用规则：**互斥信号量永远放在最内层**，先同步后互斥。'
+   '所有经典同步问题都适用，不只是生产者—消费者。'),
   ('## 二、读者—写者',
    '- 读读允许，读写/写写互斥；\n'
    '- `rwmutex` 保护写者互斥，`mutex` 保护 readcount；\n'
