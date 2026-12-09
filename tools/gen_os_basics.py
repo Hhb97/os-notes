@@ -2,6 +2,178 @@
 """操作系统：课程地图 2 篇 + 进程线程 4 篇。"""
 from pagegen import write, fig
 
+# 页内第二张图：手写 SVG（pagegen.fig 只支持单行方块流程图）。
+# 注意 <figure> 内部不能有空行，check.py 会校验。
+FIG_OS_ROADMAP = '''<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：操作系统四个学习阶段及其依赖">
+<text class="th" x="380" y="34" text-anchor="middle">四个阶段：难度集中在第二段</text>
+<rect class="b1" x="30" y="70" width="160" height="50" rx="9"/>
+<text class="tb" x="110" y="86" text-anchor="middle" dominant-baseline="middle">① 基础</text>
+<text class="ts" x="110" y="106" text-anchor="middle" dominant-baseline="middle">OS 是什么</text>
+<line class="l" x1="190" y1="95" x2="210" y2="95" marker-end="url(#arr)"/>
+<rect class="b4" x="210" y="70" width="170" height="50" rx="9"/>
+<text class="tb" x="295" y="86" text-anchor="middle" dominant-baseline="middle">② 并发</text>
+<text class="ts" x="295" y="106" text-anchor="middle" dominant-baseline="middle">进程·调度·同步·死锁</text>
+<line class="l" x1="380" y1="95" x2="400" y2="95" marker-end="url(#arr)"/>
+<rect class="b3" x="400" y="70" width="160" height="50" rx="9"/>
+<text class="tb" x="480" y="86" text-anchor="middle" dominant-baseline="middle">③ 资源</text>
+<text class="ts" x="480" y="106" text-anchor="middle" dominant-baseline="middle">内存·文件·I/O</text>
+<line class="l" x1="560" y1="95" x2="580" y2="95" marker-end="url(#arr)"/>
+<rect class="b5" x="580" y="70" width="150" height="50" rx="9"/>
+<text class="tb" x="655" y="86" text-anchor="middle" dominant-baseline="middle">④ 复习</text>
+<text class="ts" x="655" y="106" text-anchor="middle" dominant-baseline="middle">计算题与易混点</text>
+<text class="ta" x="380" y="152" text-anchor="middle">② 并发是全书的重心：难点和考点几乎都在这一段</text>
+<rect class="bg" x="40" y="168" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="186" text-anchor="middle" dominant-baseline="middle">③ 依赖 ②（进程是资源分配的单位），④ 是把前面的题型固化下来</text>
+<text class="ts" x="380" y="206" text-anchor="middle" dominant-baseline="middle">时间有限时，优先把同步、死锁、调度算法吃透</text>
+</svg>
+<figcaption>图 2：时间该花在哪，看这张图比看目录清楚</figcaption>
+</figure>'''
+
+FIG_SYSCALL = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：系统调用在用户态与内核态之间的往返路径">
+<text class="th" x="380" y="34" text-anchor="middle">系统调用：一次用户态与内核态的往返</text>
+<rect class="b1" x="110" y="66" width="150" height="40" rx="8"/>
+<text class="ts" x="185" y="86" text-anchor="middle" dominant-baseline="middle">① 应用调用</text>
+<line class="ld" x1="40" y1="116" x2="720" y2="116"/>
+<text class="ts" x="45" y="106" dominant-baseline="middle">用户态</text>
+<text class="ts" x="45" y="130" dominant-baseline="middle">内核态</text>
+<line class="la" x1="260" y1="86" x2="300" y2="126" marker-end="url(#arr-a)"/>
+<rect class="b3" x="300" y="126" width="150" height="40" rx="8"/>
+<text class="ts" x="375" y="146" text-anchor="middle" dominant-baseline="middle">② trap 入内核</text>
+<line class="l" x1="450" y1="146" x2="490" y2="146" marker-end="url(#arr)"/>
+<rect class="b3" x="490" y="126" width="150" height="40" rx="8"/>
+<text class="ts" x="565" y="146" text-anchor="middle" dominant-baseline="middle">③ 执行服务</text>
+<line class="la" x1="610" y1="126" x2="610" y2="108" marker-end="url(#arr-a)"/>
+<rect class="b1" x="560" y="66" width="170" height="40" rx="8"/>
+<text class="ts" x="645" y="86" text-anchor="middle" dominant-baseline="middle">④ 返回用户态</text>
+<rect class="bg" x="40" y="180" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="198" text-anchor="middle" dominant-baseline="middle">陷入不是函数调用：要切换特权级、换栈、保存现场，开销高一两个数量级</text>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">所以频繁小调用要考虑批量化，比如 readv/writev、io_uring</text>
+</svg>
+<figcaption>图 2：那条虚线就是特权级边界，每跨一次都要付代价</figcaption>
+</figure>'''
+
+FIG_THREAD_SHARE = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：同一进程内线程独立的部分与共享的部分">
+<text class="th" x="380" y="34" text-anchor="middle">同一进程内：什么共享，什么独立</text>
+<rect class="bg" x="40" y="56" width="680" height="120" rx="10"/>
+<text class="th" x="380" y="76" text-anchor="middle">进程地址空间</text>
+<rect class="b3" x="60" y="90" width="200" height="34" rx="7"/>
+<text class="ts" x="160" y="107" text-anchor="middle" dominant-baseline="middle">线程1：栈 · 寄存器 · PC</text>
+<rect class="b3" x="280" y="90" width="200" height="34" rx="7"/>
+<text class="ts" x="380" y="107" text-anchor="middle" dominant-baseline="middle">线程2：栈 · 寄存器 · PC</text>
+<rect class="b3" x="500" y="90" width="200" height="34" rx="7"/>
+<text class="ts" x="600" y="107" text-anchor="middle" dominant-baseline="middle">线程3：栈 · 寄存器 · PC</text>
+<rect class="b2" x="60" y="130" width="640" height="34" rx="7"/>
+<text class="ts" x="380" y="147" text-anchor="middle" dominant-baseline="middle">共享：代码段 · 数据段 · 堆 · 文件描述符 · 信号处理</text>
+<rect class="bg" x="40" y="186" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="204" text-anchor="middle" dominant-baseline="middle">所以线程间传数据不用 IPC，直接读写共享内存——但必须自己加锁</text>
+<text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">进程间默认隔离，通信要走 IPC，但一个崩了不影响另一个</text>
+</svg>
+<figcaption>图 2：共享带来效率，也带来必须自己处理的同步问题</figcaption>
+</figure>'''
+
+FIG_PROCESS_STATES = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：进程五状态转换图">
+<text class="th" x="380" y="34" text-anchor="middle">五状态转换：只有「运行」能直接进入阻塞</text>
+<rect class="b1" x="40" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="95" y="132" text-anchor="middle" dominant-baseline="middle">新建</text>
+<text class="ts" x="180" y="100" text-anchor="middle">创建</text>
+<line class="l" x1="150" y1="132" x2="210" y2="132" marker-end="url(#arr)"/>
+<rect class="b2" x="210" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="265" y="132" text-anchor="middle" dominant-baseline="middle">就绪</text>
+<text class="ts" x="355" y="112" text-anchor="middle">调度</text>
+<line class="la" x1="320" y1="124" x2="390" y2="124" marker-end="url(#arr-a)"/>
+<text class="ts" x="355" y="164" text-anchor="middle">时间片到</text>
+<line class="l" x1="390" y1="142" x2="320" y2="142" marker-end="url(#arr)"/>
+<rect class="b3" x="390" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="445" y="132" text-anchor="middle" dominant-baseline="middle">运行</text>
+<text class="ts" x="480" y="182" text-anchor="middle">等 I/O</text>
+<line class="l" x1="430" y1="154" x2="400" y2="190" marker-end="url(#arr)"/>
+<rect class="b5" x="300" y="190" width="130" height="44" rx="9"/>
+<text class="tb" x="365" y="212" text-anchor="middle" dominant-baseline="middle">阻塞</text>
+<text class="ts" x="210" y="186" text-anchor="middle">事件到达</text>
+<line class="la" x1="300" y1="205" x2="250" y2="154" marker-end="url(#arr-a)"/>
+<text class="ts" x="535" y="120" text-anchor="middle">结束</text>
+<line class="l" x1="500" y1="132" x2="570" y2="132" marker-end="url(#arr)"/>
+<rect class="b1" x="570" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="625" y="132" text-anchor="middle" dominant-baseline="middle">终止</text>
+<rect class="bg" x="40" y="222" width="680" height="26" rx="9"/>
+<text class="ts" x="380" y="235" text-anchor="middle" dominant-baseline="middle">就绪和阻塞都不占 CPU，区别是就绪「等 CPU」、阻塞「等事件」</text>
+</svg>
+<figcaption>图 2：阻塞态不能直接回到运行态，必须先经过就绪——这是常考点</figcaption>
+</figure>'''
+
+FIG_IPC_COPY = '''<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：管道需要两次拷贝，共享内存零拷贝">
+<text class="th" x="380" y="34" text-anchor="middle">IPC 的代价差别在拷贝次数</text>
+<text class="ts" x="40" y="80" dominant-baseline="middle">管道 / 消息队列</text>
+<text class="ts" x="320" y="54" text-anchor="middle">拷贝</text>
+<text class="ts" x="470" y="54" text-anchor="middle">拷贝</text>
+<rect class="b1" x="190" y="62" width="110" height="36" rx="7"/>
+<text class="ts" x="245" y="80" text-anchor="middle" dominant-baseline="middle">进程 A</text>
+<line class="la" x1="300" y1="80" x2="340" y2="80" marker-end="url(#arr-a)"/>
+<rect class="b3" x="340" y="62" width="110" height="36" rx="7"/>
+<text class="ts" x="395" y="80" text-anchor="middle" dominant-baseline="middle">内核缓冲</text>
+<line class="la" x1="450" y1="80" x2="490" y2="80" marker-end="url(#arr-a)"/>
+<rect class="b1" x="490" y="62" width="110" height="36" rx="7"/>
+<text class="ts" x="545" y="80" text-anchor="middle" dominant-baseline="middle">进程 B</text>
+<text class="ta" x="620" y="80" dominant-baseline="middle">2 次拷贝</text>
+<text class="ts" x="40" y="150" dominant-baseline="middle">共享内存</text>
+<rect class="b1" x="190" y="132" width="110" height="36" rx="7"/>
+<text class="ts" x="245" y="150" text-anchor="middle" dominant-baseline="middle">进程 A</text>
+<line class="ld" x1="300" y1="150" x2="340" y2="150"/>
+<rect class="b2" x="340" y="132" width="110" height="36" rx="7"/>
+<text class="ts" x="395" y="150" text-anchor="middle" dominant-baseline="middle">同一物理页</text>
+<line class="ld" x1="450" y1="150" x2="490" y2="150"/>
+<rect class="b1" x="490" y="132" width="110" height="36" rx="7"/>
+<text class="ts" x="545" y="150" text-anchor="middle" dominant-baseline="middle">进程 B</text>
+<text class="ta" x="620" y="150" dominant-baseline="middle">0 次拷贝</text>
+<rect class="bg" x="40" y="186" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="202" text-anchor="middle" dominant-baseline="middle">共享内存最快，但同步要自己做——省下的拷贝换成了加锁的复杂度</text>
+</svg>
+<figcaption>图 2：选哪种 IPC，本质是在"拷贝开销"和"同步复杂度"之间选</figcaption>
+</figure>'''
+
+FIG_THREAD_MODEL = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：多对一、一对一与多对多三种线程映射模型">
+<text class="th" x="380" y="34" text-anchor="middle">三种线程模型：ULT 和 KLT 怎么对应</text>
+<rect class="bg" x="40" y="56" width="220" height="150" rx="10"/>
+<text class="th" x="150" y="76" text-anchor="middle">多对一</text>
+<rect class="b2" x="60" y="90" width="180" height="24" rx="6"/>
+<text class="ts" x="150" y="102" text-anchor="middle" dominant-baseline="middle">ULT ULT ULT</text>
+<line class="la" x1="150" y1="114" x2="150" y2="132" marker-end="url(#arr-a)"/>
+<rect class="b3" x="90" y="134" width="120" height="24" rx="6"/>
+<text class="ts" x="150" y="146" text-anchor="middle" dominant-baseline="middle">1 个 KLT</text>
+<text class="ta" x="150" y="174" text-anchor="middle">一个阻塞全阻塞</text>
+<text class="ts" x="150" y="194" text-anchor="middle">用不了多核</text>
+<rect class="bg" x="270" y="56" width="220" height="150" rx="10"/>
+<text class="th" x="380" y="76" text-anchor="middle">一对一</text>
+<rect class="b2" x="290" y="90" width="180" height="24" rx="6"/>
+<text class="ts" x="380" y="102" text-anchor="middle" dominant-baseline="middle">ULT ULT ULT</text>
+<line class="la" x1="330" y1="114" x2="330" y2="132" marker-end="url(#arr-a)"/>
+<line class="la" x1="380" y1="114" x2="380" y2="132" marker-end="url(#arr-a)"/>
+<line class="la" x1="430" y1="114" x2="430" y2="132" marker-end="url(#arr-a)"/>
+<rect class="b3" x="290" y="134" width="180" height="24" rx="6"/>
+<text class="ts" x="380" y="146" text-anchor="middle" dominant-baseline="middle">KLT KLT KLT</text>
+<text class="ta" x="380" y="174" text-anchor="middle">阻塞互不影响</text>
+<text class="ts" x="380" y="194" text-anchor="middle">创建开销大</text>
+<rect class="bg" x="500" y="56" width="220" height="150" rx="10"/>
+<text class="th" x="610" y="76" text-anchor="middle">多对多</text>
+<rect class="b2" x="520" y="90" width="180" height="24" rx="6"/>
+<text class="ts" x="610" y="102" text-anchor="middle" dominant-baseline="middle">ULT × n</text>
+<line class="la" x1="610" y1="114" x2="610" y2="132" marker-end="url(#arr-a)"/>
+<rect class="b3" x="545" y="134" width="130" height="24" rx="6"/>
+<text class="ts" x="610" y="146" text-anchor="middle" dominant-baseline="middle">KLT × m</text>
+<text class="ta" x="610" y="174" text-anchor="middle">折中方案</text>
+<text class="ts" x="610" y="194" text-anchor="middle">调度复杂</text>
+<rect class="bg" x="40" y="216" width="680" height="30" rx="9"/>
+<text class="ts" x="380" y="231" text-anchor="middle" dominant-baseline="middle">现代主流是一对一（Linux NPTL、Windows），多对多实现复杂已少见</text>
+</svg>
+<figcaption>图 2：映射关系决定了"一个线程阻塞会不会拖住别人"</figcaption>
+</figure>'''
+
 write(
  'overview/roadmap','基础',['操作系统','学习路线','课程地图','考点'],
  '操作系统学习路线：从进程与调度到同步、内存、文件与 I/O，明确主线与高频考点。',
@@ -19,7 +191,11 @@ write(
    '| ① 基础 | 概念与结构 | OS 是什么、怎么组织 |\n'
    '| ② 并发 | 进程、调度、同步、死锁 | 多个程序如何共享 CPU |\n'
    '| ③ 资源 | 内存、文件、I/O | 资源如何分配与抽象 |\n'
-   '| ④ 复习 | 计算题与易混点 | 公式与题型固化 |'),
+   '| ④ 复习 | 计算题与易混点 | 公式与题型固化 |\n\n'
+   + FIG_OS_ROADMAP + '\n\n'
+   '**重心在第二段。** 操作系统的难点几乎都来自"多个执行流同时存在"——同步、死锁、'
+   '调度算法这些既难又是考点密集区。第三段的内存和文件相对独立，概念也更直观。\n\n'
+   '时间有限时，就按这个优先级分配。'),
   ('## 三、学习方法',
    '- 每个机制都问「解决了什么问题、代价是什么」；\n'
    '- PV 题先写伪代码再验证；\n'
@@ -76,7 +252,12 @@ write(
    '| 结构 | 特点 |\n| --- | --- |\n'
    '| 宏内核 | 文件系统、驱动、网络都在内核态，调用快但体积大 |\n'
    '| 微内核 | 仅调度与 IPC 在内核，服务在用户态，可靠但通信多 |\n'
-   '| 混合内核 | 折中，现代系统常见 |'),
+   '| 混合内核 | 折中，现代系统常见 |\n\n'
+   + FIG_SYSCALL + '\n\n'
+   '宏内核和微内核的差别，落到实处就是**这条虚线要跨几次**：宏内核里文件系统、驱动都在内核态，'
+   '一次读文件跨一次边界；微内核里它们是用户态服务进程，同样一次读文件可能要跨好几次（'
+   '应用 → 内核 → 文件服务 → 内核 → 应用）。\n\n'
+   '这就是微内核"可靠但通信多"的来源——服务崩了不会拖垮内核，代价是边界跨得更频繁。'),
   ('## 三、系统调用',
    '应用调用库函数 → 陷入指令（trap/syscall）→ 保存现场 → 查系统调用号 → 内核服务 → 返回。\n\n'
    '> [!NOTE] 陷入不是函数调用\n> 用户态到核心态需要硬件权限切换，开销远高于普通函数。'),
@@ -142,7 +323,13 @@ write(
    '线程是进程内的执行流，拥有：\n\n'
    '- 独立：线程 ID、寄存器、栈、程序计数器；\n'
    '- 共享：代码段、数据段、堆、文件描述符、信号处理。\n\n'
-   '> [!NOTE] 共享带来的问题\n> 线程间共享数据，必须同步；进程间默认隔离，通信需要 IPC。'),
+   + FIG_THREAD_SHARE + '\n\n'
+   '**每个线程独立的只有栈、寄存器和 PC**——也就是"执行到哪儿"这件事；'
+   '其余的代码、全局数据、堆、打开的文件全是共享的。\n\n'
+   '> [!NOTE] 共享带来的问题\n'
+   '> 线程间传数据不用 IPC，直接读写共享内存就行——但正因为如此，**必须自己加锁**。'
+   '进程间默认隔离，通信要走 IPC（慢一些），换来的是一个崩溃不影响另一个。\n'
+   '> 这就是"线程快但危险、进程稳但笨重"的根源，两者没有优劣之分。'),
   ('## 三、对比',
    '| 维度 | 进程 | 线程 |\n| --- | --- | --- |\n'
    '| 资源 | 独立地址空间 | 共享进程资源 |\n'
@@ -204,7 +391,13 @@ write(
    '| 运行→就绪 | 时间片到 / 更高优先级抢占 |\n'
    '| 运行→阻塞 | 等待 I/O、锁、sleep |\n'
    '| 阻塞→就绪 | 等待事件发生 |\n'
-   '| 运行→终止 | 正常结束或异常 |'),
+   '| 运行→终止 | 正常结束或异常 |\n\n'
+   + FIG_PROCESS_STATES + '\n\n'
+   '> [!CAUTION] 阻塞不能直接回到运行\n'
+   '> 这是最常考的一条：事件到达后进程进入的是**就绪**态，还要再被调度器选中才能运行。'
+   '"阻塞 → 运行"这条边不存在。\n'
+   '> 另外注意：就绪和阻塞**都不占 CPU**，区别在于就绪是「等 CPU」（条件已满足），'
+   '阻塞是「等事件」（条件还没满足），给它再多 CPU 也跑不了。'),
   ('## 二、切换步骤',
    '1. 保存当前进程 PC、寄存器与状态到 PCB；\n'
    '2. 更新 PCB 状态；\n'
@@ -272,7 +465,11 @@ write(
    '| 共享内存 | 映射同一物理页，无内核拷贝 | 大数据量 |\n'
    '| 信号量 | 同步计数 | 配合共享内存 |\n'
    '| 套接字 | 可跨网络 | 通用网络服务 |\n\n'
-   '> [!TIP] 最快的不一定最省心\n> 共享内存省去拷贝，但必须自己处理同步与一致性。'),
+   + FIG_IPC_COPY + '\n\n'
+   '> [!TIP] 最快的不一定最省心\n'
+   '> 管道和消息队列都要**两次拷贝**（发送方 → 内核缓冲 → 接收方），内核顺带帮你做了同步；'
+   '共享内存是**零拷贝**，两个进程映射同一块物理页，但同步要完全自己做。\n'
+   '> 选哪种本质是在「拷贝开销」和「同步复杂度」之间选——数据量小的时候，管道省心得多。'),
   ('## 二、管道细节',
    '管道缓冲区满时写阻塞，空时读阻塞；写端关闭后读返回 EOF。\n\n'
    '经典用法：`producer | consumer`，内核负责缓冲与唤醒。'),
@@ -335,7 +532,13 @@ write(
    '| 模型 | 映射 | 优点 | 缺点 |\n| --- | --- | --- | --- |\n'
    '| 多对一 | 多个 ULT → 一个 KLT | 切换快 | 一个阻塞全阻塞 |\n'
    '| 一对一 | 一个 ULT → 一个 KLT | 阻塞独立 | 创建/切换成本高 |\n'
-   '| 多对多 | 多个 ULT → 多个 KLT | 折中 | 调度复杂 |'),
+   '| 多对多 | 多个 ULT → 多个 KLT | 折中 | 调度复杂 |\n\n'
+   + FIG_THREAD_MODEL + '\n\n'
+   '**映射关系决定的核心问题是：一个线程阻塞会不会拖住别人。** 内核的调度单位是 KLT，'
+   '多对一模型下内核只看到一个 KLT，任何一个用户线程发起阻塞系统调用，整个进程都停住。\n\n'
+   '现代主流是**一对一**（Linux NPTL、Windows）：每个用户线程对应一个内核线程，'
+   '阻塞互不影响、能用上多核，代价是创建和切换成本更高。多对多理论上最优，但调度实现过于复杂，'
+   '实际系统已很少采用。'),
   ('## 二、ULT 的问题',
    '内核看不到 ULT，因此：\n\n'
    '- 用户线程的阻塞系统调用会阻塞整个进程；\n'

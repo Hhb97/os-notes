@@ -56,8 +56,31 @@ summary: 进程与线程的区别、进程控制块 PCB 的内容，以及为什
 - 独立：线程 ID、寄存器、栈、程序计数器；
 - 共享：代码段、数据段、堆、文件描述符、信号处理。
 
+<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：同一进程内线程独立的部分与共享的部分">
+<text class="th" x="380" y="34" text-anchor="middle">同一进程内：什么共享，什么独立</text>
+<rect class="bg" x="40" y="56" width="680" height="120" rx="10"/>
+<text class="th" x="380" y="76" text-anchor="middle">进程地址空间</text>
+<rect class="b3" x="60" y="90" width="200" height="34" rx="7"/>
+<text class="ts" x="160" y="107" text-anchor="middle" dominant-baseline="middle">线程1：栈 · 寄存器 · PC</text>
+<rect class="b3" x="280" y="90" width="200" height="34" rx="7"/>
+<text class="ts" x="380" y="107" text-anchor="middle" dominant-baseline="middle">线程2：栈 · 寄存器 · PC</text>
+<rect class="b3" x="500" y="90" width="200" height="34" rx="7"/>
+<text class="ts" x="600" y="107" text-anchor="middle" dominant-baseline="middle">线程3：栈 · 寄存器 · PC</text>
+<rect class="b2" x="60" y="130" width="640" height="34" rx="7"/>
+<text class="ts" x="380" y="147" text-anchor="middle" dominant-baseline="middle">共享：代码段 · 数据段 · 堆 · 文件描述符 · 信号处理</text>
+<rect class="bg" x="40" y="186" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="204" text-anchor="middle" dominant-baseline="middle">所以线程间传数据不用 IPC，直接读写共享内存——但必须自己加锁</text>
+<text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">进程间默认隔离，通信要走 IPC，但一个崩了不影响另一个</text>
+</svg>
+<figcaption>图 2：共享带来效率，也带来必须自己处理的同步问题</figcaption>
+</figure>
+
+**每个线程独立的只有栈、寄存器和 PC**——也就是"执行到哪儿"这件事；其余的代码、全局数据、堆、打开的文件全是共享的。
+
 > [!NOTE] 共享带来的问题
-> 线程间共享数据，必须同步；进程间默认隔离，通信需要 IPC。
+> 线程间传数据不用 IPC，直接读写共享内存就行——但正因为如此，**必须自己加锁**。进程间默认隔离，通信要走 IPC（慢一些），换来的是一个崩溃不影响另一个。
+> 这就是"线程快但危险、进程稳但笨重"的根源，两者没有优劣之分。
 
 ## 三、对比
 

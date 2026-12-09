@@ -52,6 +52,34 @@ summary: 操作系统的内核结构、系统调用与陷入机制，理解用�
 | 微内核 | 仅调度与 IPC 在内核，服务在用户态，可靠但通信多 |
 | 混合内核 | 折中，现代系统常见 |
 
+<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：系统调用在用户态与内核态之间的往返路径">
+<text class="th" x="380" y="34" text-anchor="middle">系统调用：一次用户态与内核态的往返</text>
+<rect class="b1" x="110" y="66" width="150" height="40" rx="8"/>
+<text class="ts" x="185" y="86" text-anchor="middle" dominant-baseline="middle">① 应用调用</text>
+<line class="ld" x1="40" y1="116" x2="720" y2="116"/>
+<text class="ts" x="45" y="106" dominant-baseline="middle">用户态</text>
+<text class="ts" x="45" y="130" dominant-baseline="middle">内核态</text>
+<line class="la" x1="260" y1="86" x2="300" y2="126" marker-end="url(#arr-a)"/>
+<rect class="b3" x="300" y="126" width="150" height="40" rx="8"/>
+<text class="ts" x="375" y="146" text-anchor="middle" dominant-baseline="middle">② trap 入内核</text>
+<line class="l" x1="450" y1="146" x2="490" y2="146" marker-end="url(#arr)"/>
+<rect class="b3" x="490" y="126" width="150" height="40" rx="8"/>
+<text class="ts" x="565" y="146" text-anchor="middle" dominant-baseline="middle">③ 执行服务</text>
+<line class="la" x1="610" y1="126" x2="610" y2="108" marker-end="url(#arr-a)"/>
+<rect class="b1" x="560" y="66" width="170" height="40" rx="8"/>
+<text class="ts" x="645" y="86" text-anchor="middle" dominant-baseline="middle">④ 返回用户态</text>
+<rect class="bg" x="40" y="180" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="198" text-anchor="middle" dominant-baseline="middle">陷入不是函数调用：要切换特权级、换栈、保存现场，开销高一两个数量级</text>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">所以频繁小调用要考虑批量化，比如 readv/writev、io_uring</text>
+</svg>
+<figcaption>图 2：那条虚线就是特权级边界，每跨一次都要付代价</figcaption>
+</figure>
+
+宏内核和微内核的差别，落到实处就是**这条虚线要跨几次**：宏内核里文件系统、驱动都在内核态，一次读文件跨一次边界；微内核里它们是用户态服务进程，同样一次读文件可能要跨好几次（应用 → 内核 → 文件服务 → 内核 → 应用）。
+
+这就是微内核"可靠但通信多"的来源——服务崩了不会拖垮内核，代价是边界跨得更频繁。
+
 ## 三、系统调用
 
 应用调用库函数 → 陷入指令（trap/syscall）→ 保存现场 → 查系统调用号 → 内核服务 → 返回。

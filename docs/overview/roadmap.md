@@ -54,6 +54,36 @@ summary: 操作系统学习路线：从进程与调度到同步、内存、文�
 | ③ 资源 | 内存、文件、I/O | 资源如何分配与抽象 |
 | ④ 复习 | 计算题与易混点 | 公式与题型固化 |
 
+<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：操作系统四个学习阶段及其依赖">
+<text class="th" x="380" y="34" text-anchor="middle">四个阶段：难度集中在第二段</text>
+<rect class="b1" x="30" y="70" width="160" height="50" rx="9"/>
+<text class="tb" x="110" y="86" text-anchor="middle" dominant-baseline="middle">① 基础</text>
+<text class="ts" x="110" y="106" text-anchor="middle" dominant-baseline="middle">OS 是什么</text>
+<line class="l" x1="190" y1="95" x2="210" y2="95" marker-end="url(#arr)"/>
+<rect class="b4" x="210" y="70" width="170" height="50" rx="9"/>
+<text class="tb" x="295" y="86" text-anchor="middle" dominant-baseline="middle">② 并发</text>
+<text class="ts" x="295" y="106" text-anchor="middle" dominant-baseline="middle">进程·调度·同步·死锁</text>
+<line class="l" x1="380" y1="95" x2="400" y2="95" marker-end="url(#arr)"/>
+<rect class="b3" x="400" y="70" width="160" height="50" rx="9"/>
+<text class="tb" x="480" y="86" text-anchor="middle" dominant-baseline="middle">③ 资源</text>
+<text class="ts" x="480" y="106" text-anchor="middle" dominant-baseline="middle">内存·文件·I/O</text>
+<line class="l" x1="560" y1="95" x2="580" y2="95" marker-end="url(#arr)"/>
+<rect class="b5" x="580" y="70" width="150" height="50" rx="9"/>
+<text class="tb" x="655" y="86" text-anchor="middle" dominant-baseline="middle">④ 复习</text>
+<text class="ts" x="655" y="106" text-anchor="middle" dominant-baseline="middle">计算题与易混点</text>
+<text class="ta" x="380" y="152" text-anchor="middle">② 并发是全书的重心：难点和考点几乎都在这一段</text>
+<rect class="bg" x="40" y="168" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="186" text-anchor="middle" dominant-baseline="middle">③ 依赖 ②（进程是资源分配的单位），④ 是把前面的题型固化下来</text>
+<text class="ts" x="380" y="206" text-anchor="middle" dominant-baseline="middle">时间有限时，优先把同步、死锁、调度算法吃透</text>
+</svg>
+<figcaption>图 2：时间该花在哪，看这张图比看目录清楚</figcaption>
+</figure>
+
+**重心在第二段。** 操作系统的难点几乎都来自"多个执行流同时存在"——同步、死锁、调度算法这些既难又是考点密集区。第三段的内存和文件相对独立，概念也更直观。
+
+时间有限时，就按这个优先级分配。
+
 ## 三、学习方法
 
 - 每个机制都问「解决了什么问题、代价是什么」；
