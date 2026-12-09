@@ -20,6 +20,48 @@ summary: 用户级与内核级线程模型、多对一与一对一映射，以�
 | 多对多 | 多个 ULT → 多个 KLT | 折中 | 调度复杂 |
 
 <figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：多对一、一对一与多对多三种线程映射模型">
+<text class="th" x="380" y="34" text-anchor="middle">三种线程模型：ULT 和 KLT 怎么对应</text>
+<rect class="bg" x="40" y="56" width="220" height="150" rx="10"/>
+<text class="th" x="150" y="76" text-anchor="middle">多对一</text>
+<rect class="b2" x="60" y="90" width="180" height="24" rx="6"/>
+<text class="ts" x="150" y="102" text-anchor="middle" dominant-baseline="middle">ULT ULT ULT</text>
+<line class="la" x1="150" y1="114" x2="150" y2="132" marker-end="url(#arr-a)"/>
+<rect class="b3" x="90" y="134" width="120" height="24" rx="6"/>
+<text class="ts" x="150" y="146" text-anchor="middle" dominant-baseline="middle">1 个 KLT</text>
+<text class="ta" x="150" y="174" text-anchor="middle">一个阻塞全阻塞</text>
+<text class="ts" x="150" y="194" text-anchor="middle">用不了多核</text>
+<rect class="bg" x="270" y="56" width="220" height="150" rx="10"/>
+<text class="th" x="380" y="76" text-anchor="middle">一对一</text>
+<rect class="b2" x="290" y="90" width="180" height="24" rx="6"/>
+<text class="ts" x="380" y="102" text-anchor="middle" dominant-baseline="middle">ULT ULT ULT</text>
+<line class="la" x1="330" y1="114" x2="330" y2="132" marker-end="url(#arr-a)"/>
+<line class="la" x1="380" y1="114" x2="380" y2="132" marker-end="url(#arr-a)"/>
+<line class="la" x1="430" y1="114" x2="430" y2="132" marker-end="url(#arr-a)"/>
+<rect class="b3" x="290" y="134" width="180" height="24" rx="6"/>
+<text class="ts" x="380" y="146" text-anchor="middle" dominant-baseline="middle">KLT KLT KLT</text>
+<text class="ta" x="380" y="174" text-anchor="middle">阻塞互不影响</text>
+<text class="ts" x="380" y="194" text-anchor="middle">创建开销大</text>
+<rect class="bg" x="500" y="56" width="220" height="150" rx="10"/>
+<text class="th" x="610" y="76" text-anchor="middle">多对多</text>
+<rect class="b2" x="520" y="90" width="180" height="24" rx="6"/>
+<text class="ts" x="610" y="102" text-anchor="middle" dominant-baseline="middle">ULT × n</text>
+<line class="la" x1="610" y1="114" x2="610" y2="132" marker-end="url(#arr-a)"/>
+<rect class="b3" x="545" y="134" width="130" height="24" rx="6"/>
+<text class="ts" x="610" y="146" text-anchor="middle" dominant-baseline="middle">KLT × m</text>
+<text class="ta" x="610" y="174" text-anchor="middle">折中方案</text>
+<text class="ts" x="610" y="194" text-anchor="middle">调度复杂</text>
+<rect class="bg" x="40" y="216" width="680" height="30" rx="9"/>
+<text class="ts" x="380" y="231" text-anchor="middle" dominant-baseline="middle">现代主流是一对一（Linux NPTL、Windows），多对多实现复杂已少见</text>
+</svg>
+<figcaption>图 2：映射关系决定了"一个线程阻塞会不会拖住别人"</figcaption>
+</figure>
+
+**映射关系决定的核心问题是：一个线程阻塞会不会拖住别人。** 内核的调度单位是 KLT，多对一模型下内核只看到一个 KLT，任何一个用户线程发起阻塞系统调用，整个进程都停住。
+
+现代主流是**一对一**（Linux NPTL、Windows）：每个用户线程对应一个内核线程，阻塞互不影响、能用上多核，代价是创建和切换成本更高。多对多理论上最优，但调度实现过于复杂，实际系统已很少采用。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：多对多线程模型，用户态运行时把协程映射到内核线程">
 <text class="ts" x="380" y="24" text-anchor="middle">线程模型决定「谁负责调度」</text>
 <rect class="b1" x="25" y="66" width="125" height="44" rx="9"/>

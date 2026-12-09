@@ -22,6 +22,41 @@ summary: 进程五状态模型、状态转换原因与上下文切换步骤，�
 | 运行→终止 | 正常结束或异常 |
 
 <figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：进程五状态转换图">
+<text class="th" x="380" y="34" text-anchor="middle">五状态转换：只有「运行」能直接进入阻塞</text>
+<rect class="b1" x="40" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="95" y="132" text-anchor="middle" dominant-baseline="middle">新建</text>
+<text class="ts" x="180" y="100" text-anchor="middle">创建</text>
+<line class="l" x1="150" y1="132" x2="210" y2="132" marker-end="url(#arr)"/>
+<rect class="b2" x="210" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="265" y="132" text-anchor="middle" dominant-baseline="middle">就绪</text>
+<text class="ts" x="355" y="112" text-anchor="middle">调度</text>
+<line class="la" x1="320" y1="124" x2="390" y2="124" marker-end="url(#arr-a)"/>
+<text class="ts" x="355" y="164" text-anchor="middle">时间片到</text>
+<line class="l" x1="390" y1="142" x2="320" y2="142" marker-end="url(#arr)"/>
+<rect class="b3" x="390" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="445" y="132" text-anchor="middle" dominant-baseline="middle">运行</text>
+<text class="ts" x="480" y="182" text-anchor="middle">等 I/O</text>
+<line class="l" x1="430" y1="154" x2="400" y2="190" marker-end="url(#arr)"/>
+<rect class="b5" x="300" y="190" width="130" height="44" rx="9"/>
+<text class="tb" x="365" y="212" text-anchor="middle" dominant-baseline="middle">阻塞</text>
+<text class="ts" x="210" y="186" text-anchor="middle">事件到达</text>
+<line class="la" x1="300" y1="205" x2="250" y2="154" marker-end="url(#arr-a)"/>
+<text class="ts" x="535" y="120" text-anchor="middle">结束</text>
+<line class="l" x1="500" y1="132" x2="570" y2="132" marker-end="url(#arr)"/>
+<rect class="b1" x="570" y="110" width="110" height="44" rx="9"/>
+<text class="tb" x="625" y="132" text-anchor="middle" dominant-baseline="middle">终止</text>
+<rect class="bg" x="40" y="222" width="680" height="26" rx="9"/>
+<text class="ts" x="380" y="235" text-anchor="middle" dominant-baseline="middle">就绪和阻塞都不占 CPU，区别是就绪「等 CPU」、阻塞「等事件」</text>
+</svg>
+<figcaption>图 2：阻塞态不能直接回到运行态，必须先经过就绪——这是常考点</figcaption>
+</figure>
+
+> [!CAUTION] 阻塞不能直接回到运行
+> 这是最常考的一条：事件到达后进程进入的是**就绪**态，还要再被调度器选中才能运行。"阻塞 → 运行"这条边不存在。
+> 另外注意：就绪和阻塞**都不占 CPU**，区别在于就绪是「等 CPU」（条件已满足），阻塞是「等事件」（条件还没满足），给它再多 CPU 也跑不了。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：进程五状态模型主干">
 <text class="ts" x="380" y="24" text-anchor="middle">阻塞态是主动让出 CPU，就绪态是等着被调度</text>
 <rect class="b1" x="25" y="66" width="125" height="44" rx="9"/>

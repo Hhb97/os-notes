@@ -22,8 +22,40 @@ summary: 进程通信方式对比：管道、消息队列、共享内存、信�
 | 信号量 | 同步计数 | 配合共享内存 |
 | 套接字 | 可跨网络 | 通用网络服务 |
 
+<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：管道需要两次拷贝，共享内存零拷贝">
+<text class="th" x="380" y="34" text-anchor="middle">IPC 的代价差别在拷贝次数</text>
+<text class="ts" x="40" y="80" dominant-baseline="middle">管道 / 消息队列</text>
+<text class="ts" x="320" y="54" text-anchor="middle">拷贝</text>
+<text class="ts" x="470" y="54" text-anchor="middle">拷贝</text>
+<rect class="b1" x="190" y="62" width="110" height="36" rx="7"/>
+<text class="ts" x="245" y="80" text-anchor="middle" dominant-baseline="middle">进程 A</text>
+<line class="la" x1="300" y1="80" x2="340" y2="80" marker-end="url(#arr-a)"/>
+<rect class="b3" x="340" y="62" width="110" height="36" rx="7"/>
+<text class="ts" x="395" y="80" text-anchor="middle" dominant-baseline="middle">内核缓冲</text>
+<line class="la" x1="450" y1="80" x2="490" y2="80" marker-end="url(#arr-a)"/>
+<rect class="b1" x="490" y="62" width="110" height="36" rx="7"/>
+<text class="ts" x="545" y="80" text-anchor="middle" dominant-baseline="middle">进程 B</text>
+<text class="ta" x="620" y="80" dominant-baseline="middle">2 次拷贝</text>
+<text class="ts" x="40" y="150" dominant-baseline="middle">共享内存</text>
+<rect class="b1" x="190" y="132" width="110" height="36" rx="7"/>
+<text class="ts" x="245" y="150" text-anchor="middle" dominant-baseline="middle">进程 A</text>
+<line class="ld" x1="300" y1="150" x2="340" y2="150"/>
+<rect class="b2" x="340" y="132" width="110" height="36" rx="7"/>
+<text class="ts" x="395" y="150" text-anchor="middle" dominant-baseline="middle">同一物理页</text>
+<line class="ld" x1="450" y1="150" x2="490" y2="150"/>
+<rect class="b1" x="490" y="132" width="110" height="36" rx="7"/>
+<text class="ts" x="545" y="150" text-anchor="middle" dominant-baseline="middle">进程 B</text>
+<text class="ta" x="620" y="150" dominant-baseline="middle">0 次拷贝</text>
+<rect class="bg" x="40" y="186" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="202" text-anchor="middle" dominant-baseline="middle">共享内存最快，但同步要自己做——省下的拷贝换成了加锁的复杂度</text>
+</svg>
+<figcaption>图 2：选哪种 IPC，本质是在"拷贝开销"和"同步复杂度"之间选</figcaption>
+</figure>
+
 > [!TIP] 最快的不一定最省心
-> 共享内存省去拷贝，但必须自己处理同步与一致性。
+> 管道和消息队列都要**两次拷贝**（发送方 → 内核缓冲 → 接收方），内核顺带帮你做了同步；共享内存是**零拷贝**，两个进程映射同一块物理页，但同步要完全自己做。
+> 选哪种本质是在「拷贝开销」和「同步复杂度」之间选——数据量小的时候，管道省心得多。
 
 <figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：内核中转与共享内存两条通信路径">
