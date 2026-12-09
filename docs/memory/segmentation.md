@@ -57,6 +57,30 @@ summary: 分段管理的基本思想、段表与地址转换，以及段页式�
 | 碎片 | 页内碎片 | 外部碎片 |
 | 共享保护 | 按页，较粗 | 按段，自然 |
 
+<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：分页是一维线性地址，分段是二维的段号加偏移">
+<text class="th" x="380" y="34" text-anchor="middle">一维 vs 二维：地址空间形态不同</text>
+<text class="ts" x="40" y="76" dominant-baseline="middle">分页</text>
+<rect class="b2" x="140" y="58" width="560" height="36" rx="7"/>
+<text class="ts" x="420" y="76" text-anchor="middle" dominant-baseline="middle">一条连续的线性地址，页的划分对程序员不可见</text>
+<text class="ts" x="40" y="140" dominant-baseline="middle">分段</text>
+<rect class="b3" x="140" y="122" width="160" height="36" rx="7"/>
+<text class="ts" x="220" y="140" text-anchor="middle" dominant-baseline="middle">代码段</text>
+<rect class="b3" x="320" y="122" width="160" height="36" rx="7"/>
+<text class="ts" x="400" y="140" text-anchor="middle" dominant-baseline="middle">数据段</text>
+<rect class="b3" x="500" y="122" width="160" height="36" rx="7"/>
+<text class="ts" x="580" y="140" text-anchor="middle" dominant-baseline="middle">栈段</text>
+<text class="ts" x="380" y="180" text-anchor="middle">每段独立编号、独立长度，地址是（段号, 段内偏移）</text>
+<rect class="bg" x="40" y="194" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="210" text-anchor="middle" dominant-baseline="middle">分段是程序员可见的逻辑划分，所以共享和保护能按模块做</text>
+</svg>
+<figcaption>图 2：分页为了管内存，分段为了贴合程序结构</figcaption>
+</figure>
+
+表里「一维 vs 二维」这一行最容易背下来却说不清。**分页下地址就是一条连续的数**，页的边界在哪对程序员完全不可见；**分段下地址是（段号, 段内偏移）两个量**，段的划分正是程序本身的逻辑结构。
+
+这决定了保护和共享的粒度：分页只能按固定大小的页来设权限，而分段天然可以"整个代码段只读、整个数据段可写"，因为段本身就是有意义的单位。
+
 ## 三、段页式
 
 先把用户程序分段，再把每段分页。逻辑地址 = 段号 + 段内页号 + 页内偏移。

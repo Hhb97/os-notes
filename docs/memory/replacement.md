@@ -50,7 +50,29 @@ summary: 页面置换算法与抖动：OPT/FIFO/LRU/Clock 的缺页次数计算�
 
 ## 二、Belady 异常
 
-FIFO 中增加页框数反而可能导致缺页次数增加。这是 FIFO 特有的反常现象，LRU 与 OPT 不会出现。
+FIFO 中增加页框数反而可能导致缺页次数增加。这是 FIFO 特有的反常现象。
+
+<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：FIFO 在页框增加时缺页次数反而上升的 Belady 异常">
+<text class="th" x="380" y="34" text-anchor="middle">Belady 异常：FIFO 加页框反而多缺页</text>
+<text class="tm" x="380" y="64" text-anchor="middle">访问串 1 2 3 4 1 2 5 1 2 3 4 5</text>
+<text class="ts" x="40" y="110" dominant-baseline="middle">3 个页框</text>
+<rect class="b3" x="160" y="92" width="200" height="36" rx="7"/>
+<text class="tb" x="260" y="110" text-anchor="middle" dominant-baseline="middle">缺页 9 次</text>
+<text class="ts" x="40" y="160" dominant-baseline="middle">4 个页框</text>
+<rect class="b4" x="160" y="142" width="200" height="36" rx="7"/>
+<text class="tb" x="260" y="160" text-anchor="middle" dominant-baseline="middle">缺页 10 次</text>
+<text class="ta" x="400" y="160" dominant-baseline="middle">页框更多，缺页更多</text>
+<rect class="bg" x="40" y="190" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="208" text-anchor="middle" dominant-baseline="middle">只有 FIFO 会这样，LRU 和 OPT 不会</text>
+<text class="ts" x="380" y="228" text-anchor="middle" dominant-baseline="middle">原因是 FIFO 不满足栈性质：页框多时的驻留集不一定包含页框少时的</text>
+</svg>
+<figcaption>图 2：反直觉，但确实会发生——这也是 FIFO 很少被实际采用的原因</figcaption>
+</figure>
+
+根本原因是 FIFO **不满足栈性质**：页框数多时的驻留集，不一定包含页框数少时的驻留集。所以多出来的那个页框可能恰好把"马上要用的页"挤了出去。
+
+LRU 和 OPT 都满足栈性质（页框越多，驻留的页只增不减），因此不会出现 Belady 异常。这也是 FIFO 在实际系统里很少被单独使用的原因。
 
 ## 三、抖动与工作集
 

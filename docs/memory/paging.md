@@ -55,8 +55,33 @@ summary: 分页地址转换、页表项结构与 TLB 对有效访存时间的影
 
 地址划分：一级页号 | 二级页号 | 偏移。
 
+<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：两级页表的地址划分，以及它为什么比单级省空间">
+<text class="th" x="380" y="34" text-anchor="middle">多级页表：为什么能省空间</text>
+<rect class="b3" x="100" y="60" width="180" height="34" rx="7"/>
+<text class="ts" x="190" y="77" text-anchor="middle" dominant-baseline="middle">一级页号 10 位</text>
+<rect class="b2" x="290" y="60" width="180" height="34" rx="7"/>
+<text class="ts" x="380" y="77" text-anchor="middle" dominant-baseline="middle">二级页号 10 位</text>
+<rect class="b1" x="480" y="60" width="180" height="34" rx="7"/>
+<text class="ts" x="570" y="77" text-anchor="middle" dominant-baseline="middle">页内偏移 12 位</text>
+<rect class="bg" x="40" y="110" width="330" height="80" rx="10"/>
+<text class="th" x="205" y="130" text-anchor="middle">单级页表</text>
+<text class="ts" x="205" y="154" text-anchor="middle" dominant-baseline="middle">2^20 项 × 4B = 4 MB</text>
+<text class="ta" x="205" y="176" text-anchor="middle" dominant-baseline="middle">必须全部常驻</text>
+<rect class="bg" x="390" y="110" width="330" height="80" rx="10"/>
+<text class="th" x="555" y="130" text-anchor="middle">两级页表</text>
+<text class="ts" x="555" y="154" text-anchor="middle" dominant-baseline="middle">顶级 1 页 + 按需二级页</text>
+<text class="ta" x="555" y="176" text-anchor="middle" dominant-baseline="middle">没用到的根本不建</text>
+<rect class="bg" x="40" y="200" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">进程只用几 MB 地址空间时，两级页表可能只要几 KB</text>
+</svg>
+<figcaption>图 2：省的不是查表时间，是"没用到的那部分压根不建表"</figcaption>
+</figure>
+
+**省空间的关键不是"表变小了"，而是"没用到的那部分压根不建表"。** 单级页表必须为整个 4 GB 地址空间预留 2^20 个表项（约 4 MB），哪怕进程只用了几 MB；两级页表只需要常驻一个顶级页表，用到哪块才建对应的二级页表。
+
 > [!NOTE] 多级代价
-> 每次转换要访问多级页表，TLB 命中率变得更重要。
+> 每次地址转换要访问多级页表，访存次数变多，所以 **TLB 命中率变得更关键**——没有 TLB 的话，两级页表意味着每次访存都变成三次。
 
 ## 三、TLB 与 EMAT
 

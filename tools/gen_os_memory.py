@@ -2,6 +2,148 @@
 """操作系统：死锁 1 篇 + 内存管理 4 篇 + 文件系统基础 1 篇。"""
 from pagegen import write, fig
 
+# 页内第二张图：手写 SVG（pagegen.fig 只支持单行方块流程图）。
+# 注意 <figure> 内部不能有空行，check.py 会校验。
+FIG_DEADLOCK_GRAPH = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：资源分配图中进程与资源构成的环形等待">
+<text class="th" x="380" y="34" text-anchor="middle">资源分配图里的环 = 循环等待</text>
+<rect class="b1" x="160" y="70" width="110" height="40" rx="9"/>
+<text class="tb" x="215" y="90" text-anchor="middle" dominant-baseline="middle">P1</text>
+<text class="ts" x="325" y="82" text-anchor="middle">请求</text>
+<line class="la" x1="270" y1="90" x2="380" y2="90" marker-end="url(#arr-a)"/>
+<rect class="b3" x="380" y="70" width="110" height="40" rx="9"/>
+<text class="tb" x="435" y="90" text-anchor="middle" dominant-baseline="middle">R1</text>
+<text class="ts" x="500" y="138" dominant-baseline="middle">已分配</text>
+<line class="l" x1="435" y1="110" x2="435" y2="158" marker-end="url(#arr)"/>
+<rect class="b1" x="380" y="158" width="110" height="40" rx="9"/>
+<text class="tb" x="435" y="178" text-anchor="middle" dominant-baseline="middle">P2</text>
+<text class="ts" x="325" y="170" text-anchor="middle">请求</text>
+<line class="la" x1="380" y1="178" x2="270" y2="178" marker-end="url(#arr-a)"/>
+<rect class="b3" x="160" y="158" width="110" height="40" rx="9"/>
+<text class="tb" x="215" y="178" text-anchor="middle" dominant-baseline="middle">R2</text>
+<text class="ts" x="110" y="138" dominant-baseline="middle">已分配</text>
+<line class="l" x1="215" y1="158" x2="215" y2="110" marker-end="url(#arr)"/>
+<rect class="bg" x="40" y="210" width="680" height="28" rx="9"/>
+<text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">每类资源只有一个实例时，有环就是死锁；多实例时环只是必要条件</text>
+</svg>
+<figcaption>图 2：画出资源分配图，循环等待就从抽象条件变成看得见的环</figcaption>
+</figure>'''
+
+FIG_FRAGMENTATION = '''<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：内部碎片在已分配块内部，外部碎片在块与块之间">
+<text class="th" x="380" y="34" text-anchor="middle">内部碎片在块里面，外部碎片在块之间</text>
+<text class="ts" x="40" y="80" dominant-baseline="middle">固定分区</text>
+<rect class="b2" x="150" y="62" width="130" height="36" rx="7"/>
+<text class="ts" x="215" y="80" text-anchor="middle" dominant-baseline="middle">进程 8KB</text>
+<rect class="b4" x="280" y="62" width="50" height="36" rx="7"/>
+<text class="ts" x="305" y="80" text-anchor="middle" dominant-baseline="middle">浪费</text>
+<text class="ts" x="350" y="80" dominant-baseline="middle">分区 10KB，内部碎片 2KB</text>
+<text class="ts" x="40" y="150" dominant-baseline="middle">动态分区</text>
+<rect class="b2" x="150" y="132" width="100" height="36" rx="7"/>
+<text class="ts" x="200" y="150" text-anchor="middle" dominant-baseline="middle">进程 A</text>
+<rect class="b4" x="250" y="132" width="50" height="36" rx="7"/>
+<text class="ts" x="275" y="150" text-anchor="middle" dominant-baseline="middle">空 2K</text>
+<rect class="b2" x="300" y="132" width="120" height="36" rx="7"/>
+<text class="ts" x="360" y="150" text-anchor="middle" dominant-baseline="middle">进程 B</text>
+<rect class="b4" x="420" y="132" width="50" height="36" rx="7"/>
+<text class="ts" x="445" y="150" text-anchor="middle" dominant-baseline="middle">空 3K</text>
+<rect class="b2" x="470" y="132" width="100" height="36" rx="7"/>
+<text class="ts" x="520" y="150" text-anchor="middle" dominant-baseline="middle">进程 C</text>
+<text class="ts" x="590" y="150" dominant-baseline="middle">共 5K 但不连续</text>
+<rect class="bg" x="40" y="186" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="202" text-anchor="middle" dominant-baseline="middle">内部碎片靠减小分区粒度解决，外部碎片靠紧凑或分页解决</text>
+</svg>
+<figcaption>图 2：分不清时就看位置——在已分配块里面是内部，在块之间是外部</figcaption>
+</figure>'''
+
+FIG_MULTILEVEL_PT = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：两级页表的地址划分，以及它为什么比单级省空间">
+<text class="th" x="380" y="34" text-anchor="middle">多级页表：为什么能省空间</text>
+<rect class="b3" x="100" y="60" width="180" height="34" rx="7"/>
+<text class="ts" x="190" y="77" text-anchor="middle" dominant-baseline="middle">一级页号 10 位</text>
+<rect class="b2" x="290" y="60" width="180" height="34" rx="7"/>
+<text class="ts" x="380" y="77" text-anchor="middle" dominant-baseline="middle">二级页号 10 位</text>
+<rect class="b1" x="480" y="60" width="180" height="34" rx="7"/>
+<text class="ts" x="570" y="77" text-anchor="middle" dominant-baseline="middle">页内偏移 12 位</text>
+<rect class="bg" x="40" y="110" width="330" height="80" rx="10"/>
+<text class="th" x="205" y="130" text-anchor="middle">单级页表</text>
+<text class="ts" x="205" y="154" text-anchor="middle" dominant-baseline="middle">2^20 项 × 4B = 4 MB</text>
+<text class="ta" x="205" y="176" text-anchor="middle" dominant-baseline="middle">必须全部常驻</text>
+<rect class="bg" x="390" y="110" width="330" height="80" rx="10"/>
+<text class="th" x="555" y="130" text-anchor="middle">两级页表</text>
+<text class="ts" x="555" y="154" text-anchor="middle" dominant-baseline="middle">顶级 1 页 + 按需二级页</text>
+<text class="ta" x="555" y="176" text-anchor="middle" dominant-baseline="middle">没用到的根本不建</text>
+<rect class="bg" x="40" y="200" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">进程只用几 MB 地址空间时，两级页表可能只要几 KB</text>
+</svg>
+<figcaption>图 2：省的不是查表时间，是"没用到的那部分压根不建表"</figcaption>
+</figure>'''
+
+FIG_PAGE_VS_SEG = '''<figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：分页是一维线性地址，分段是二维的段号加偏移">
+<text class="th" x="380" y="34" text-anchor="middle">一维 vs 二维：地址空间形态不同</text>
+<text class="ts" x="40" y="76" dominant-baseline="middle">分页</text>
+<rect class="b2" x="140" y="58" width="560" height="36" rx="7"/>
+<text class="ts" x="420" y="76" text-anchor="middle" dominant-baseline="middle">一条连续的线性地址，页的划分对程序员不可见</text>
+<text class="ts" x="40" y="140" dominant-baseline="middle">分段</text>
+<rect class="b3" x="140" y="122" width="160" height="36" rx="7"/>
+<text class="ts" x="220" y="140" text-anchor="middle" dominant-baseline="middle">代码段</text>
+<rect class="b3" x="320" y="122" width="160" height="36" rx="7"/>
+<text class="ts" x="400" y="140" text-anchor="middle" dominant-baseline="middle">数据段</text>
+<rect class="b3" x="500" y="122" width="160" height="36" rx="7"/>
+<text class="ts" x="580" y="140" text-anchor="middle" dominant-baseline="middle">栈段</text>
+<text class="ts" x="380" y="180" text-anchor="middle">每段独立编号、独立长度，地址是（段号, 段内偏移）</text>
+<rect class="bg" x="40" y="194" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="210" text-anchor="middle" dominant-baseline="middle">分段是程序员可见的逻辑划分，所以共享和保护能按模块做</text>
+</svg>
+<figcaption>图 2：分页为了管内存，分段为了贴合程序结构</figcaption>
+</figure>'''
+
+FIG_BELADY = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：FIFO 在页框增加时缺页次数反而上升的 Belady 异常">
+<text class="th" x="380" y="34" text-anchor="middle">Belady 异常：FIFO 加页框反而多缺页</text>
+<text class="tm" x="380" y="64" text-anchor="middle">访问串 1 2 3 4 1 2 5 1 2 3 4 5</text>
+<text class="ts" x="40" y="110" dominant-baseline="middle">3 个页框</text>
+<rect class="b3" x="160" y="92" width="200" height="36" rx="7"/>
+<text class="tb" x="260" y="110" text-anchor="middle" dominant-baseline="middle">缺页 9 次</text>
+<text class="ts" x="40" y="160" dominant-baseline="middle">4 个页框</text>
+<rect class="b4" x="160" y="142" width="200" height="36" rx="7"/>
+<text class="tb" x="260" y="160" text-anchor="middle" dominant-baseline="middle">缺页 10 次</text>
+<text class="ta" x="400" y="160" dominant-baseline="middle">页框更多，缺页更多</text>
+<rect class="bg" x="40" y="190" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="208" text-anchor="middle" dominant-baseline="middle">只有 FIFO 会这样，LRU 和 OPT 不会</text>
+<text class="ts" x="380" y="228" text-anchor="middle" dominant-baseline="middle">原因是 FIFO 不满足栈性质：页框多时的驻留集不一定包含页框少时的</text>
+</svg>
+<figcaption>图 2：反直觉，但确实会发生——这也是 FIFO 很少被实际采用的原因</figcaption>
+</figure>'''
+
+FIG_PATH_RESOLVE = '''<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：路径解析逐级查目录项得到 inode">
+<text class="th" x="380" y="34" text-anchor="middle">路径解析：一级一级查目录项</text>
+<text class="tm" x="380" y="64" text-anchor="middle">/home/user/a.txt</text>
+<rect class="b1" x="30" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="110" y="106" text-anchor="middle" dominant-baseline="middle">根目录 inode</text>
+<text class="ts" x="110" y="126" text-anchor="middle" dominant-baseline="middle">固定已知</text>
+<line class="l" x1="190" y1="113" x2="210" y2="113" marker-end="url(#arr)"/>
+<rect class="b2" x="210" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="290" y="106" text-anchor="middle" dominant-baseline="middle">查 home</text>
+<text class="ts" x="290" y="126" text-anchor="middle" dominant-baseline="middle">得到 inode 号</text>
+<line class="l" x1="370" y1="113" x2="390" y2="113" marker-end="url(#arr)"/>
+<rect class="b2" x="390" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="470" y="106" text-anchor="middle" dominant-baseline="middle">查 user</text>
+<text class="ts" x="470" y="126" text-anchor="middle" dominant-baseline="middle">得到 inode 号</text>
+<line class="la" x1="550" y1="113" x2="570" y2="113" marker-end="url(#arr-a)"/>
+<rect class="b3" x="570" y="90" width="160" height="46" rx="9"/>
+<text class="tb" x="650" y="106" text-anchor="middle" dominant-baseline="middle">查 a.txt</text>
+<text class="ts" x="650" y="126" text-anchor="middle" dominant-baseline="middle">得到文件 inode</text>
+<text class="ts" x="380" y="166" text-anchor="middle">每一级都要读一次目录文件、再读一次 inode</text>
+<rect class="bg" x="40" y="180" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="198" text-anchor="middle" dominant-baseline="middle">所以路径越深，open 的开销越大——这是 dentry 缓存存在的原因</text>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">inode 里没有文件名：名字在目录项里，这是硬链接能成立的前提</text>
+</svg>
+<figcaption>图 2：文件名属于目录项，不属于 inode——想通这点，硬链接就不难理解</figcaption>
+</figure>'''
+
 write(
  'sync/deadlock','进阶',['死锁','银行家算法','安全序列','资源分配'],
  '死锁四个必要条件、预防/避免/检测/恢复策略，以及银行家算法的安全序列判断。',
@@ -15,7 +157,12 @@ write(
    '2. **占有并等待**：持有资源同时申请新资源；\n'
    '3. **不可剥夺**：已分配资源不能强行抢走；\n'
    '4. **循环等待**：存在进程—资源的环形链。\n\n'
-   '> [!TIP] 记忆法\n> 「互、占、不、环」四个字，破坏任一条件就不会死锁。'),
+   + FIG_DEADLOCK_GRAPH + '\n\n'
+   '四个条件里最直观的是**循环等待**——画出资源分配图，它就从抽象条件变成一个看得见的环。\n\n'
+   '> [!TIP] 记忆法\n'
+   '> 「互、占、不、环」四个字，破坏任一条件就不会死锁。\n'
+   '> 注意有环不一定死锁：**每类资源只有一个实例时，有环就是死锁**；'
+   '若某类资源有多个实例，环只是必要条件，还要看能不能找到安全序列。'),
   ('## 二、四种策略',
    '| 策略 | 思路 | 代价 |\n| --- | --- | --- |\n'
    '| 预防 | 破坏必要条件 | 资源利用率低 |\n'
@@ -91,7 +238,12 @@ write(
   ('## 二、碎片',
    '**内部碎片**：分配给进程的空间大于实际需要，多出的部分在分区内部浪费。\n\n'
    '**外部碎片**：总空闲空间足够，但不连续，无法容纳新进程。\n\n'
-   '> [!TIP] 区分技巧\n> 碎片在「已分配块内部」是内部；在「块之间」是外部。'),
+   + FIG_FRAGMENTATION + '\n\n'
+   '> [!TIP] 区分技巧\n'
+   '> 碎片在「已分配块内部」是内部；在「块之间」是外部。\n'
+   '> 两者的解法也不同：**内部碎片靠减小分配粒度**（分区分得更细、页分得更小），'
+   '**外部碎片靠紧凑或分页**（把分散的空闲合并，或干脆不要求连续）。'
+   '分页之所以能消除外部碎片，正是因为它放弃了"进程必须占一块连续物理内存"这个前提。'),
   ('## 三、放置算法',
    '- **首次适应**：从头找第一个够大的空闲块，快且常用；\n'
    '- **最佳适应**：找最小够大块，保留大块但产生很多小碎片；\n'
@@ -148,7 +300,13 @@ write(
   ('## 二、多级页表',
    '单级页表在 32 位、4 KB 页时需 2^20 项，约 4 MB。多级页表按需分配，节省空间。\n\n'
    '地址划分：一级页号 | 二级页号 | 偏移。\n\n'
-   '> [!NOTE] 多级代价\n> 每次转换要访问多级页表，TLB 命中率变得更重要。'),
+   + FIG_MULTILEVEL_PT + '\n\n'
+   '**省空间的关键不是"表变小了"，而是"没用到的那部分压根不建表"。** 单级页表必须为'
+   '整个 4 GB 地址空间预留 2^20 个表项（约 4 MB），哪怕进程只用了几 MB；'
+   '两级页表只需要常驻一个顶级页表，用到哪块才建对应的二级页表。\n\n'
+   '> [!NOTE] 多级代价\n'
+   '> 每次地址转换要访问多级页表，访存次数变多，所以 **TLB 命中率变得更关键**——'
+   '没有 TLB 的话，两级页表意味着每次访存都变成三次。'),
   ('## 三、TLB 与 EMAT',
    '```text\nEMAT = h×(TLB访问 + 访存) + (1-h)×(TLB访问 + 页表访问 + 访存)\n```\n\n'
    'h 是 TLB 命中率。若页表访问也算一次访存，缺失路径要多一次内存访问。'),
@@ -208,7 +366,13 @@ write(
    '| 划分单位 | 固定大小物理块 | 逻辑模块，长度可变 |\n'
    '| 地址空间 | 一维 | 二维 |\n'
    '| 碎片 | 页内碎片 | 外部碎片 |\n'
-   '| 共享保护 | 按页，较粗 | 按段，自然 |'),
+   '| 共享保护 | 按页，较粗 | 按段，自然 |\n\n'
+   + FIG_PAGE_VS_SEG + '\n\n'
+   '表里「一维 vs 二维」这一行最容易背下来却说不清。**分页下地址就是一条连续的数**，'
+   '页的边界在哪对程序员完全不可见；**分段下地址是（段号, 段内偏移）两个量**，段的划分正是'
+   '程序本身的逻辑结构。\n\n'
+   '这决定了保护和共享的粒度：分页只能按固定大小的页来设权限，'
+   '而分段天然可以"整个代码段只读、整个数据段可写"，因为段本身就是有意义的单位。'),
   ('## 三、段页式',
    '先把用户程序分段，再把每段分页。逻辑地址 = 段号 + 段内页号 + 页内偏移。\n\n'
    '地址转换：段表 → 该段的页表 → 页框号 → 物理地址。\n\n'
@@ -264,7 +428,12 @@ write(
    '| LRU | 淘汰最近最久未用 | 近似最优，实现复杂 |\n'
    '| Clock | 近似 LRU | 使用访问位，开销低 |'),
   ('## 二、Belady 异常',
-   'FIFO 中增加页框数反而可能导致缺页次数增加。这是 FIFO 特有的反常现象，LRU 与 OPT 不会出现。'),
+   'FIFO 中增加页框数反而可能导致缺页次数增加。这是 FIFO 特有的反常现象。\n\n'
+   + FIG_BELADY + '\n\n'
+   '根本原因是 FIFO **不满足栈性质**：页框数多时的驻留集，不一定包含页框数少时的驻留集。'
+   '所以多出来的那个页框可能恰好把"马上要用的页"挤了出去。\n\n'
+   'LRU 和 OPT 都满足栈性质（页框越多，驻留的页只增不减），因此不会出现 Belady 异常。'
+   '这也是 FIFO 在实际系统里很少被单独使用的原因。'),
   ('## 三、抖动与工作集',
    '**工作集**：进程最近一段时间访问的页面集合。\n\n'
    '若所有进程工作集之和大于物理内存，就会频繁缺页、频繁换出，CPU 利用率反而下降。\n\n'
@@ -326,7 +495,14 @@ write(
    '| 二级 | 按用户隔离 |\n'
    '| 树形 | 现代主流，路径清晰 |\n'
    '| 无环图 | 支持硬链接/共享 |\n\n'
-   '路径解析：从根目录逐级查目录项，找到目标 inode。'),
+   '路径解析：从根目录逐级查目录项，找到目标 inode。\n\n'
+   + FIG_PATH_RESOLVE + '\n\n'
+   '这个过程有两个值得记住的推论：\n\n'
+   '- **路径越深，`open` 的开销越大**，因为每一级都要读目录文件再读 inode。'
+   '这正是内核维护 dentry（目录项）缓存的原因；\n'
+   '- **inode 里并不存文件名**——名字存在目录项里，inode 只存属性和数据块位置。'
+   '想通这一点，硬链接就不难理解了：两个目录项指向同一个 inode，所以它们是完全平等的，'
+   '删掉任意一个另一个照样能用。'),
   ('## 三、inode',
    'inode 存：文件类型、权限、大小、时间戳、链接计数、数据块地址。\n\n'
    '目录项把「文件名 → inode 号」关联起来；删除文件通常只是减少链接计数。\n\n'
