@@ -22,6 +22,40 @@ summary: 调度性能指标的定义与计算方法，通过甘特图系统化�
 ```
 
 <figure class="fig">
+<svg viewBox="0 0 760 260" class="dg" role="img" aria-label="图 2：甘特图上周转时间、等待时间与服务时间的位置">
+<text class="th" x="380" y="34" text-anchor="middle">甘特图上的四个指标</text>
+<line class="la" x1="160" y1="80" x2="400" y2="80" marker-end="url(#arr-a)"/>
+<text class="ta" x="280" y="66" text-anchor="middle">周转时间 = 完成 - 到达</text>
+<rect class="b2" x="60" y="100" width="140" height="36" rx="7"/>
+<text class="tm" x="130" y="118" text-anchor="middle" dominant-baseline="middle">P1</text>
+<rect class="b3" x="200" y="100" width="200" height="36" rx="7"/>
+<text class="tm" x="300" y="118" text-anchor="middle" dominant-baseline="middle">P2</text>
+<rect class="b2" x="400" y="100" width="160" height="36" rx="7"/>
+<text class="tm" x="480" y="118" text-anchor="middle" dominant-baseline="middle">P3</text>
+<rect class="b5" x="560" y="100" width="140" height="36" rx="7"/>
+<text class="tm" x="630" y="118" text-anchor="middle" dominant-baseline="middle">P4</text>
+<line class="l" x1="60" y1="150" x2="720" y2="150"/>
+<line class="ld" x1="160" y1="90" x2="160" y2="180"/>
+<line class="ld" x1="400" y1="90" x2="400" y2="180"/>
+<text class="tm" x="60" y="168" text-anchor="middle">0</text>
+<text class="tm" x="200" y="168" text-anchor="middle">4</text>
+<text class="tm" x="560" y="168" text-anchor="middle">15</text>
+<text class="tm" x="700" y="168" text-anchor="middle">19</text>
+<line class="l" x1="160" y1="196" x2="200" y2="196"/>
+<text class="ts" x="180" y="212" text-anchor="middle">等待</text>
+<line class="l" x1="200" y1="196" x2="400" y2="196"/>
+<text class="ts" x="300" y="212" text-anchor="middle">运行（服务时间）</text>
+<rect class="bg" x="40" y="222" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="238" text-anchor="middle" dominant-baseline="middle">等待时间 = 周转时间 - 服务时间，别把服务时间当周转时间</text>
+</svg>
+<figcaption>图 2：周转从"到达"算起，不是从"开始运行"算起</figcaption>
+</figure>
+
+把指标画到甘特图上，关系就很清楚了：**周转时间从"到达"算起**（不是从开始运行算起），它减去真正占用 CPU 的服务时间，剩下的才是等待时间。
+
+最常见的错法就是把服务时间当成周转时间，或者忘了进程是在不同时刻到达的。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：调度计算的标准流程">
 <text class="ts" x="380" y="24" text-anchor="middle">先画甘特图，再套公式</text>
 <rect class="b1" x="25" y="66" width="125" height="44" rx="9"/>

@@ -59,8 +59,32 @@ summary: FCFS、SJF、优先级与轮转调度的规则、优缺点与典型计�
 
 多个就绪队列，优先级从高到低；新进程入高优先级队列，时间片用完降级；等待太久可升级（aging）。
 
+<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：多级反馈队列的降级与升级规则">
+<text class="th" x="380" y="34" text-anchor="middle">多级反馈队列：降级靠用完时间片，升级靠等太久</text>
+<text class="ts" x="40" y="78" dominant-baseline="middle">新进程</text>
+<line class="l" x1="105" y1="78" x2="155" y2="78" marker-end="url(#arr)"/>
+<rect class="b4" x="160" y="60" width="400" height="36" rx="7"/>
+<text class="ts" x="360" y="78" text-anchor="middle" dominant-baseline="middle">Q1 高优先级 · 时间片 10ms</text>
+<rect class="b3" x="160" y="104" width="400" height="36" rx="7"/>
+<text class="ts" x="360" y="122" text-anchor="middle" dominant-baseline="middle">Q2 中优先级 · 时间片 20ms</text>
+<rect class="b2" x="160" y="148" width="400" height="36" rx="7"/>
+<text class="ts" x="360" y="166" text-anchor="middle" dominant-baseline="middle">Q3 低优先级 · 时间片 40ms / FCFS</text>
+<line class="la" x1="140" y1="166" x2="140" y2="92" marker-end="url(#arr-a)"/>
+<text class="ts" x="40" y="130" dominant-baseline="middle">等太久 → 升级</text>
+<line class="la" x1="565" y1="78" x2="592" y2="100" marker-end="url(#arr-a)"/>
+<line class="la" x1="565" y1="122" x2="592" y2="144" marker-end="url(#arr-a)"/>
+<text class="ts" x="600" y="110" dominant-baseline="middle">用完时间片降级</text>
+<rect class="bg" x="40" y="196" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="214" text-anchor="middle" dominant-baseline="middle">短作业在高优先级队列很快跑完，长作业逐级下沉，兼顾响应和吞吐</text>
+<text class="ts" x="380" y="234" text-anchor="middle" dominant-baseline="middle">aging 防止长作业饿死——这正是它比纯优先级调度好的地方</text>
+</svg>
+<figcaption>图 2：不需要预知运行时间，靠"跑得久就降级"自动识别长作业</figcaption>
+</figure>
+
 > [!TIP] 为什么它好用
-> 短作业在高优先级快速完成，长作业逐步降级不霸占 CPU。
+> 短作业在高优先级队列里很快跑完，长作业逐级下沉不霸占 CPU。**而且它不需要预知运行时间**——这正是 SJF 做不到的：SJF 要你事先知道每个作业要跑多久，多级反馈队列则靠"跑得久就降级"自动把长作业识别出来。
+> aging（等太久升级）是防饿死的关键，少了它就退化成会饿死低优先级的普通优先级调度。
 
 ## 四、性能指标
 

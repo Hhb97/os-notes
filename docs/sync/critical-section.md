@@ -19,6 +19,31 @@ summary: 临界区问题、互斥的四项要求与软硬件解决办法，理�
 4. **无关性**：临界区外进程不影响其他进程。
 
 <figure class="fig">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：临界区代码的四段结构与各段职责">
+<text class="th" x="380" y="34" text-anchor="middle">临界区的四段结构</text>
+<rect class="b3" x="180" y="56" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="72" text-anchor="middle" dominant-baseline="middle">进入区 — 申请许可</text>
+<text class="ts" x="600" y="72" dominant-baseline="middle">互斥在这里保证</text>
+<rect class="b4" x="180" y="92" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="108" text-anchor="middle" dominant-baseline="middle">临界区 — 访问共享资源</text>
+<text class="ts" x="600" y="108" dominant-baseline="middle">必须尽量短</text>
+<rect class="b3" x="180" y="128" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="144" text-anchor="middle" dominant-baseline="middle">退出区 — 释放许可</text>
+<text class="ts" x="600" y="144" dominant-baseline="middle">漏了就死锁</text>
+<rect class="b2" x="180" y="164" width="400" height="32" rx="7"/>
+<text class="ts" x="380" y="180" text-anchor="middle" dominant-baseline="middle">剩余区 — 其他代码</text>
+<text class="ts" x="600" y="180" dominant-baseline="middle">不能影响别人</text>
+<rect class="bg" x="40" y="202" width="680" height="32" rx="9"/>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">四项要求：互斥、前进、有限等待、临界区外不干扰</text>
+</svg>
+<figcaption>图 2：四项要求各管一段——缺哪一项，就是哪一段写错了</figcaption>
+</figure>
+
+把代码分成四段之后，四项要求各自落在哪一段就清楚了：**互斥**由进入区和退出区配合保证，**前进**要求临界区空时进入区不能把所有人都挡住，**有限等待**要求进入区不能让某个进程被无限插队，**无关性**则是说剩余区的进程不该影响别人。
+
+排查同步 bug 时也按这个分段看：死锁多半是退出区漏了释放，饥饿多半是进入区的选择策略有偏。
+
+<figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：临界区的四段结构">
 <text class="ts" x="380" y="24" text-anchor="middle">互斥是正确性要求，前进与有限等待是活性要求</text>
 <rect class="b1" x="25" y="66" width="125" height="44" rx="9"/>

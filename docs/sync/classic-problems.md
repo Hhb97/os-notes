@@ -19,8 +19,36 @@ summary: 三类经典同步问题的约束、PV 写法与常见错误，掌握�
 
 消费者：`P(full) → P(mutex) → 取出 → V(mutex) → V(empty)`
 
+<figure class="fig">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：生产者消费者的三个信号量，以及 P 操作顺序颠倒导致死锁">
+<text class="th" x="380" y="34" text-anchor="middle">生产者—消费者：三个信号量的分工</text>
+<rect class="b2" x="40" y="60" width="210" height="60" rx="9"/>
+<text class="tb" x="145" y="80" text-anchor="middle" dominant-baseline="middle">mutex = 1</text>
+<text class="ts" x="145" y="102" text-anchor="middle" dominant-baseline="middle">缓冲区互斥</text>
+<rect class="b3" x="275" y="60" width="210" height="60" rx="9"/>
+<text class="tb" x="380" y="80" text-anchor="middle" dominant-baseline="middle">empty = n</text>
+<text class="ts" x="380" y="102" text-anchor="middle" dominant-baseline="middle">还有几个空位</text>
+<rect class="b5" x="510" y="60" width="210" height="60" rx="9"/>
+<text class="tb" x="615" y="80" text-anchor="middle" dominant-baseline="middle">full = 0</text>
+<text class="ts" x="615" y="102" text-anchor="middle" dominant-baseline="middle">已有几个产品</text>
+<rect class="bg" x="40" y="132" width="330" height="86" rx="10"/>
+<text class="th" x="205" y="152" text-anchor="middle">正确顺序</text>
+<text class="tm" x="205" y="176" text-anchor="middle" dominant-baseline="middle">P(empty); P(mutex);</text>
+<text class="tm" x="205" y="198" text-anchor="middle" dominant-baseline="middle">V(mutex); V(full);</text>
+<rect class="bg" x="390" y="132" width="330" height="86" rx="10"/>
+<text class="th" x="555" y="152" text-anchor="middle">颠倒 → 死锁</text>
+<text class="tm" x="555" y="176" text-anchor="middle" dominant-baseline="middle">P(mutex); P(empty);</text>
+<text class="ta" x="555" y="198" text-anchor="middle" dominant-baseline="middle">占着锁等空位</text>
+<text class="ts" x="380" y="238" text-anchor="middle">先同步（empty/full）后互斥（mutex），顺序不能反</text>
+</svg>
+<figcaption>图 2：互斥信号量一定在最内层——这是所有经典同步题的通用规则</figcaption>
+</figure>
+
+三个信号量分工明确：`mutex` 管**互斥**（同一时刻只有一个进程动缓冲区），`empty` 和 `full` 管**同步**（有没有空位可放、有没有产品可取）。
+
 > [!CAUTION] 顺序不能反
-> 先 P(mutex) 再 P(empty) 会在缓冲满时死锁：生产者持锁等待消费者，消费者拿不到锁。
+> 先 `P(mutex)` 再 `P(empty)`，会在缓冲满时死锁：生产者**拿着锁**去等空位，而空位要消费者取走产品才会有，消费者却拿不到锁。两边互相等，谁都动不了。
+> 记一条通用规则：**互斥信号量永远放在最内层**，先同步后互斥。所有经典同步问题都适用，不只是生产者—消费者。
 
 <figure class="fig">
 <svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：生产者消费者中的三类信号量">

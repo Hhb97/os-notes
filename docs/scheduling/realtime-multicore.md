@@ -52,8 +52,34 @@ summary: 实时调度的硬性时限、EDF 与 RMS，以及多核环境下的负
 
 **RMS（速率单调）**：静态优先级，周期越短优先级越高。可调度充分条件：`Σ U_i ≤ n(2^(1/n)-1)`。
 
-> [!NOTE] EDF 更灵活
-> EDF 利用率上限更高，但实现复杂；RMS 简单可预测。
+<figure class="fig">
+<svg viewBox="0 0 760 230" class="dg" role="img" aria-label="图 2：RMS 按周期静态定优先级，EDF 按截止期动态定优先级">
+<text class="th" x="380" y="34" text-anchor="middle">EDF 与 RMS：优先级按什么定</text>
+<rect class="bg" x="40" y="56" width="330" height="110" rx="10"/>
+<text class="th" x="205" y="76" text-anchor="middle">RMS 静态</text>
+<rect class="b2" x="60" y="90" width="290" height="30" rx="7"/>
+<text class="ts" x="205" y="105" text-anchor="middle" dominant-baseline="middle">周期越短，优先级越高</text>
+<rect class="b2" x="60" y="128" width="290" height="30" rx="7"/>
+<text class="ts" x="205" y="143" text-anchor="middle" dominant-baseline="middle">优先级固定不变</text>
+<rect class="bg" x="390" y="56" width="330" height="110" rx="10"/>
+<text class="th" x="555" y="76" text-anchor="middle">EDF 动态</text>
+<rect class="b3" x="410" y="90" width="290" height="30" rx="7"/>
+<text class="ts" x="555" y="105" text-anchor="middle" dominant-baseline="middle">截止期越近，优先级越高</text>
+<rect class="b3" x="410" y="128" width="290" height="30" rx="7"/>
+<text class="ts" x="555" y="143" text-anchor="middle" dominant-baseline="middle">每次调度重新判断</text>
+<rect class="bg" x="40" y="178" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="196" text-anchor="middle" dominant-baseline="middle">RMS 实现简单、可预测，但 CPU 利用率上限约 69%</text>
+<text class="ts" x="380" y="216" text-anchor="middle" dominant-baseline="middle">EDF 理论上能到 100%，代价是实现复杂、过载时行为难预测</text>
+</svg>
+<figcaption>图 2：静态优先级换可预测性，动态优先级换利用率</figcaption>
+</figure>
+
+两者的根本差别是**优先级按什么定**：RMS 按周期（任务一确定就固定不变），EDF 按当前截止期（每次调度都重新算）。
+
+RMS 的可调度上限 `n(2^(1/n)-1)` 在 n 很大时趋近 **ln2 ≈ 0.69**，也就是 CPU 利用率超过约 69% 就不保证能调度；EDF 理论上能到 100%。
+
+> [!NOTE] 利用率高不等于更该选 EDF
+> RMS 的价值在**可预测**：优先级固定，行为好分析，过载时也是低优先级任务先失效。EDF 过载时的表现则比较糟——截止期临近的任务互相抢占，可能导致大批任务同时错过。所以安全关键系统常用 RMS。
 
 ## 三、多核调度
 
