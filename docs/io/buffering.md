@@ -62,9 +62,9 @@ summary: 缓冲与缓存的区别、单/双缓冲与循环缓冲，以及 DMA �
 <text class="ts" x="380" y="75" dominant-baseline="middle">写的时候不能读，串行</text>
 <text class="ts" x="40" y="127" dominant-baseline="middle">双缓冲</text>
 <rect class="b3" x="150" y="110" width="95" height="34" rx="7"/>
-<text class="ts" x="197" y="127" text-anchor="middle" dominant-baseline="middle">缓冲A</text>
+<text class="ts" x="197" y="127" text-anchor="middle" dominant-baseline="middle">缓冲 A</text>
 <rect class="b3" x="255" y="110" width="95" height="34" rx="7"/>
-<text class="ts" x="302" y="127" text-anchor="middle" dominant-baseline="middle">缓冲B</text>
+<text class="ts" x="302" y="127" text-anchor="middle" dominant-baseline="middle">缓冲 B</text>
 <text class="ts" x="380" y="127" dominant-baseline="middle">一个写一个读，可重叠</text>
 <text class="ts" x="40" y="179" dominant-baseline="middle">循环缓冲</text>
 <rect class="b2" x="150" y="162" width="45" height="34" rx="7"/>
@@ -105,13 +105,45 @@ DMA 期间：
 
 ## 例子：循环缓冲判空判满
 
+环形缓冲区的经典难题：`head == tail` 既可能是空，也可能是满。三种解法：
+
+**一、牺牲一个槽位。**
+
 ```c
-// 留一个空槽：head == tail 为空
-// (tail + 1) % N == head 为满
-if ((tail + 1) % N != head) {
-    buf[tail] = item;
-    tail = (tail + 1) % N;
-}
+空：head == tail
+满：(tail + 1) % N == head
+```
+
+最常见，代价是 N 个槽只能装 N-1 个。实现最简单，判断只用两个指针。
+
+**二、加一个计数器。**
+
+```c
+空：count == 0
+满：count == N
+```
+
+不浪费槽位，但多了一个共享变量——**在单生产者单消费者的场景下，这反而是倒退**：原来 head 只被生产者写、tail 只被消费者写，天然无竞争；加了 count 之后两边都要改它，就需要原子操作或锁。
+
+**三、用不取模的绝对序号。**
+
+```c
+head 和 tail 一直累加，不取模
+空：head == tail
+满：tail - head == N
+取下标时才 index = pos & (N - 1)      // 要求 N 是 2 的幂
+```
+
+既不浪费槽位，也不需要额外同步。代价是容量必须是 2 的幂，以及要处理序号回绕（用无符号整数相减，自然正确）。
+
+**Linux 的 kfifo 用的就是第三种。** 它在单生产者单消费者下完全无锁——这是环形缓冲最有价值的性质：**两端各写各的变量，靠内存屏障保证顺序即可，不需要互斥。**
+
+选哪一种的判据很简单：
+
+```text
+多生产者或多消费者  → 反正要加锁，用方案二最清楚
+单生产单消费        → 方案三，无锁
+图省事、容量不敏感   → 方案一
 ```
 
 ## 深化：fsync 的意义
@@ -125,13 +157,56 @@ if ((tail + 1) % N != head) {
 
 ## 进阶：DMA 与内存屏障
 
-多核系统上，DMA 完成标志与数据可见性需要内存屏障：
+DMA 和 CPU 同时碰同一块内存时，有两个容易被忽略的坑：
 
-- 设备写内存后，CPU 需要 acquire 语义才能看到最新数据；
-- CPU 提交描述符给设备前，需要 release 语义确保描述符先可见；
-- 驱动常用 `dma_rmb()` / `dma_wmb()` 这类专用屏障。
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 3：DMA 与 CPU 缓存之间可能出现的两种不一致">
+<text class="th" x="380" y="28" text-anchor="middle">DMA 绕过了 CPU，也绕过了它的缓存</text>
+<rect class="b4" x="30" y="56" width="330" height="136" rx="10"/>
+<text class="th" x="195" y="78" text-anchor="middle">设备写内存，CPU 读到旧值</text>
+<text class="ts" x="195" y="106" text-anchor="middle">DMA 把新数据写进内存</text>
+<text class="ts" x="195" y="130" text-anchor="middle">但 CPU 缓存里还是旧的那份</text>
+<text class="ts" x="195" y="154" text-anchor="middle">读出来是旧数据</text>
+<text class="ta" x="195" y="180" text-anchor="middle">要先让缓存失效</text>
+<rect class="b4" x="400" y="56" width="330" height="136" rx="10"/>
+<text class="th" x="565" y="78" text-anchor="middle">CPU 写内存，设备读到旧值</text>
+<text class="ts" x="565" y="106" text-anchor="middle">CPU 写进了自己的缓存</text>
+<text class="ts" x="565" y="130" text-anchor="middle">还没刷回内存</text>
+<text class="ts" x="565" y="154" text-anchor="middle">DMA 从内存读到的是旧的</text>
+<text class="ta" x="565" y="180" text-anchor="middle">要先把缓存刷回去</text>
+<text class="ta" x="380" y="216" text-anchor="middle">两个方向各要一次缓存操作，漏一个就是随机的数据错乱</text>
+<rect class="bg" x="40" y="230" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="248" text-anchor="middle" dominant-baseline="middle">x86 的缓存一致性协议会自动处理，ARM 等平台要驱动自己做</text>
+<text class="ts" x="380" y="268" text-anchor="middle" dominant-baseline="middle">所以同一份驱动代码移植过去，会出现查不出原因的偶发错误</text>
+</svg>
+<figcaption>图 3：这类 bug 的特征是「概率出现、换台机器就好了」</figcaption>
+</figure>
 
-这解释了为什么「标志已置位但数据还是旧的」这类 bug 很难复现。
+驱动里对应的是两个操作（名字各平台不同，含义一样）：
+
+```text
+设备要读内存前   → 把 CPU 缓存刷回内存（flush / clean）
+设备写完内存后   → 让 CPU 缓存失效（invalidate）
+```
+
+**x86 上硬件自动保证一致性**（DMA 会参与缓存一致性协议），所以在 x86 上写的驱动漏掉这两步也能跑。搬到 ARM 上就会出问题——而且是偶发的、和时序相关的，几乎无法稳定复现。
+
+第二个坑是**编译器和 CPU 的重排序**，这一点和前面同步那一章完全同源：
+
+```c
+// 错误：描述符可能还没写完，设备就被启动了
+desc->addr = buf;
+desc->len  = n;
+writel(1, REG_START);      // 可能被重排到前面
+
+// 正确
+desc->addr = buf;
+desc->len  = n;
+wmb();                     // 写屏障，保证上面两行先完成
+writel(1, REG_START);
+```
+
+**设备看到的顺序和代码里的顺序不是一回事**，这和前面两个线程之间的可见性问题是同一个道理——只不过这次「另一个线程」是一块硬件，而它不会帮你补上屏障。
 
 ## 常见坑
 

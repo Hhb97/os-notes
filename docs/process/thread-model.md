@@ -20,7 +20,7 @@ summary: 用户级与内核级线程模型、多对一与一对一映射，以�
 | 多对多 | 多个 ULT → 多个 KLT | 折中 | 调度复杂 |
 
 <figure class="fig">
-<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 2：多对一、一对一与多对多三种线程映射模型">
+<svg viewBox="0 0 760 250" class="dg" role="img" aria-label="图 1：多对一、一对一与多对多三种线程映射模型">
 <text class="th" x="380" y="34" text-anchor="middle">三种线程模型：ULT 和 KLT 怎么对应</text>
 <rect class="bg" x="40" y="56" width="220" height="150" rx="10"/>
 <text class="th" x="150" y="76" text-anchor="middle">多对一</text>
@@ -54,7 +54,7 @@ summary: 用户级与内核级线程模型、多对一与一对一映射，以�
 <rect class="bg" x="40" y="216" width="680" height="30" rx="9"/>
 <text class="ts" x="380" y="231" text-anchor="middle" dominant-baseline="middle">现代主流是一对一（Linux NPTL、Windows），多对多实现复杂已少见</text>
 </svg>
-<figcaption>图 2：映射关系决定了"一个线程阻塞会不会拖住别人"</figcaption>
+<figcaption>图 1：映射关系决定了"一个线程阻塞会不会拖住别人"</figcaption>
 </figure>
 
 **映射关系决定的核心问题是：一个线程阻塞会不会拖住别人。** 内核的调度单位是 KLT，多对一模型下内核只看到一个 KLT，任何一个用户线程发起阻塞系统调用，整个进程都停住。
@@ -62,7 +62,7 @@ summary: 用户级与内核级线程模型、多对一与一对一映射，以�
 现代主流是**一对一**（Linux NPTL、Windows）：每个用户线程对应一个内核线程，阻塞互不影响、能用上多核，代价是创建和切换成本更高。多对多理论上最优，但调度实现过于复杂，实际系统已很少采用。
 
 <figure class="fig">
-<svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：多对多线程模型，用户态运行时把协程映射到内核线程">
+<svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 2：多对多线程模型，用户态运行时把协程映射到内核线程">
 <text class="ts" x="380" y="24" text-anchor="middle">线程模型决定「谁负责调度」</text>
 <rect class="b1" x="25" y="66" width="125" height="44" rx="9"/>
 <rect class="b1" x="125" y="66" width="125" height="44" rx="9"/>
@@ -85,7 +85,7 @@ summary: 用户级与内核级线程模型、多对一与一对一映射，以�
 <rect class="bg" x="20" y="178" width="720" height="24" rx="7"/>
 <text class="ts" x="380" y="190" text-anchor="middle" dominant-baseline="middle">ULT 快但阻塞敏感 · KLT 稳但成本高 · 混合最常见</text>
 </svg>
-<figcaption>图 1：多对多线程模型，用户态运行时把协程映射到内核线程</figcaption>
+<figcaption>图 2：多对多线程模型，用户态运行时把协程映射到内核线程</figcaption>
 </figure>
 
 ## 二、ULT 的问题
@@ -117,12 +117,42 @@ summary: 用户级与内核级线程模型、多对一与一对一映射，以�
 
 ## 例子：线程池参数
 
+线程池大小的经典公式：
+
 ```text
-CPU 密集：线程数 ≈ CPU 核心数
-I/O 密集：线程数 ≈ 核心数 × (1 + 等待时间/计算时间)
-队列容量：有界队列，防止任务无限堆积
-拒绝策略：超时、丢弃或降级，明确写清
+线程数 = 核数 × (1 + 等待时间 / 计算时间)
 ```
+
+两种典型负载代进去（8 核机器）：
+
+**CPU 密集型**，每个请求计算 10 ms、等待 0：
+
+```text
+线程数 = 8 × (1 + 0/10) = 8
+```
+
+再多没用——核就那么多，多出来的线程只会增加切换开销。
+
+**IO 密集型**，每个请求计算 2 ms、等待数据库 18 ms：
+
+```text
+线程数 = 8 × (1 + 18/2) = 80
+```
+
+因为线程大部分时间在等，CPU 空着，多开线程才能把核喂饱。
+
+**但 80 不是上限，是起点。** 还要用 Little's Law 校验一遍：
+
+```text
+目标 QPS 1000，单次 RT 20 ms
+并发数 = 1000 × 0.02 = 20
+```
+
+**算出来只要 20 个线程**。那 80 是「把 CPU 喂饱需要多少」，20 是「达到目标 QPS 需要多少」——**取两者里较小的那个**，因为超过 20 之后线程只会排队等活干。
+
+第三个约束是下游：数据库连接池只有 30 个，线程开到 80 就会有 50 个在抢连接。**所以最终取 min(80, 20, 30) = 20**。
+
+这也是线程池调优最常见的误区：**只按公式算，不看下游**。线程数调大之后 QPS 没涨、延迟反而升，十次有八次是因为瓶颈在连接池或下游服务，而不在线程数。
 
 ## 深化：协程不是线程
 
@@ -135,13 +165,44 @@ I/O 密集：线程数 ≈ 核心数 × (1 + 等待时间/计算时间)
 
 ## 进阶：上下文切换的真实成本
 
-线程切换不止保存寄存器，还可能引发：
+线程数超过某个点之后，吞吐不但不涨，还会掉下来：
 
-- TLB 条目失效；
-- Cache 局部性下降；
-- 内核态陷入与调度器开销。
+<figure class="fig">
+<svg viewBox="0 0 760 276" class="dg" role="img" aria-label="图 3：线程数增加时吞吐先升后降">
+<text class="th" x="380" y="28" text-anchor="middle">线程数和吞吐不是单调关系</text>
+<text class="ts" x="24" y="76" dominant-baseline="middle">8 线程</text>
+<rect class="b3" x="150" y="62" width="180" height="26" rx="5"/>
+<text class="ts" x="342" y="76" dominant-baseline="middle">核没喂饱，吞吐偏低</text>
+<text class="ts" x="24" y="112" dominant-baseline="middle">20 线程</text>
+<rect class="b2" x="150" y="98" width="480" height="26" rx="5"/>
+<text class="ts" x="642" y="112" dominant-baseline="middle">峰值</text>
+<text class="ts" x="24" y="148" dominant-baseline="middle">100 线程</text>
+<rect class="b3" x="150" y="134" width="430" height="26" rx="5"/>
+<text class="ts" x="592" y="148" dominant-baseline="middle">切换开销开始吃掉收益</text>
+<text class="ts" x="24" y="184" dominant-baseline="middle">500 线程</text>
+<rect class="b4" x="150" y="170" width="250" height="26" rx="5"/>
+<text class="ts" x="412" y="184" dominant-baseline="middle">大部分时间在切换，吞吐明显下降</text>
+<text class="ta" x="380" y="220" text-anchor="middle">峰值位置由「核数」和「下游能接多少」共同决定</text>
+<rect class="bg" x="40" y="234" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="251" text-anchor="middle" dominant-baseline="middle">所以线程池大小要实测找峰值，公式只给一个起点</text>
+</svg>
+<figcaption>图 3：右半段那条下降的曲线，是很多「加线程反而更慢」的真相</figcaption>
+</figure>
 
-因此「线程数 = 核心数」常是 CPU 密集任务的起点，而不是越多越好。
+曲线右半段下降，有三个叠加的原因：
+
+- **切换开销线性增长。** 500 个线程在 8 个核上轮转，每秒切换次数能到几万，光切换就吃掉可观的 CPU。
+- **缓存反复失效。** 每个线程有自己的工作集，500 个线程轮流上核，L1 和 L2 里的数据几乎每次都是冷的——这就是前面说的「跨核迁移的隐性成本」，在高线程数下被放大。
+- **锁竞争加剧。** 线程越多，争同一把锁的概率越大。而锁竞争的代价不是线性的——等待队列一长，就会出现大量 park 和 unpark，每次都是一轮上下文切换。
+
+**所以调线程池的正确姿势是实测，不是套公式。** 从公式给的起点出发，上下各试几档，画出吞吐和 P99 延迟两条曲线：
+
+```text
+吞吐峰值点   → 这是容量上限
+P99 开始陡升的点 → 这通常比吞吐峰值更早，而它才是该取的值
+```
+
+两条线分开看，是因为**吞吐峰值处的延迟往往已经很差了**。一个 QPS 最高但 P99 到两秒的配置，没有任何用户会满意——这和前面排队论那一页说的「利用率别超过 70%」是同一回事。
 
 ## 常见坑
 

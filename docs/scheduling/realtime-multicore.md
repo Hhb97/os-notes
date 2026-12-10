@@ -97,14 +97,42 @@ RMS 的可调度上限 `n(2^(1/n)-1)` 在 n 很大时趋近 **ln2 ≈ 0.69**，�
 
 ## 例子：利用率判断
 
-```text
-三个周期任务：C1=1,T1=4; C2=2,T2=6; C3=2,T3=8
-总利用率 U = 1/4 + 2/6 + 2/8 ≈ 0.92
+RMS（单调速率调度）有一个只需要加减乘除的充分条件：
 
-EDF：U ≤ 1 → 可调度
-RMS：n=3, 上界 = 3×(2^(1/3)-1) ≈ 0.78
-     U=0.92 > 0.78 → 充分条件不满足（不代表一定不可调度）
+```text
+U = Σ (Ci / Ti) ≤ n × (2^(1/n) - 1)
 ```
+
+右边那个上界随任务数下降：
+
+| 任务数 n | 上界 |
+| --- | --- |
+| 1 | 100% |
+| 2 | 82.8% |
+| 3 | 78.0% |
+| 4 | 75.7% |
+| 10 | 71.8% |
+| 趋于无穷 | **69.3%**（ln 2） |
+
+**例一，三个任务：**
+
+```text
+(C,T) = (1,4)、(2,6)、(1,8)
+U = 0.25 + 0.333 + 0.125 = 0.708
+0.708 ≤ 0.780  →  一定可调度
+```
+
+**例二，同样三个任务但更紧：**
+
+```text
+(C,T) = (2,5)、(2,6)、(2,8)
+U = 0.40 + 0.333 + 0.25 = 0.983
+0.983 > 0.780  →  判不出来
+```
+
+第二例的关键在于：**这个条件是充分不必要的**。超过上界不等于不可调度，只是这个简单公式判不了，要换成响应时间分析逐个任务算最坏完成时间。
+
+**所以实际工程里这个上界的用法是「快速筛选」**：算出来小于上界，直接放心；大于上界，再上更贵的分析工具。而不是看到 0.983 就下结论说不行——那会白白浪费将近三成的 CPU。
 
 ## 深化：硬实时与软实时
 
@@ -117,15 +145,42 @@ RMS：n=3, 上界 = 3×(2^(1/3)-1) ≈ 0.78
 
 ## 进阶：可调度性分析
 
-RMS 的公式是**充分条件**：满足就一定可调度，不满足仍需精确分析。
+那个上界为什么会随任务数下降，而且停在 69.3%：
 
-精确分析要检查每个任务的响应时间：
+<figure class="fig">
+<svg viewBox="0 0 760 272" class="dg" role="img" aria-label="图 3：RMS 可调度性利用率上界随任务数增加而下降">
+<text class="th" x="380" y="28" text-anchor="middle">任务越多，这条保守线压得越低</text>
+<text class="ts" x="24" y="76" dominant-baseline="middle">1 个任务</text>
+<rect class="b2" x="150" y="62" width="500" height="26" rx="5"/>
+<text class="ts" x="400" y="76" text-anchor="middle" dominant-baseline="middle">100%</text>
+<text class="ts" x="24" y="110" dominant-baseline="middle">2 个任务</text>
+<rect class="b2" x="150" y="96" width="414" height="26" rx="5"/>
+<text class="ts" x="357" y="110" text-anchor="middle" dominant-baseline="middle">82.8%</text>
+<text class="ts" x="24" y="144" dominant-baseline="middle">3 个任务</text>
+<rect class="b3" x="150" y="130" width="390" height="26" rx="5"/>
+<text class="ts" x="345" y="144" text-anchor="middle" dominant-baseline="middle">78.0%</text>
+<text class="ts" x="24" y="178" dominant-baseline="middle">10 个任务</text>
+<rect class="b3" x="150" y="164" width="359" height="26" rx="5"/>
+<text class="ts" x="330" y="178" text-anchor="middle" dominant-baseline="middle">71.8%</text>
+<text class="ts" x="24" y="212" dominant-baseline="middle">任务数趋于无穷</text>
+<rect class="b4" x="150" y="198" width="347" height="26" rx="5"/>
+<text class="ts" x="324" y="212" text-anchor="middle" dominant-baseline="middle">69.3%</text>
+<rect class="bg" x="40" y="238" width="680" height="28" rx="9"/>
+<text class="ts" x="380" y="252" text-anchor="middle" dominant-baseline="middle">这是充分条件：低于它一定行，高于它要另算，不是一定不行</text>
+</svg>
+<figcaption>图 3：这条线保守，是因为它要对所有可能的周期组合都成立</figcaption>
+</figure>
 
-```text
-R_i = C_i + Σ ceil(R_i / T_j) × C_j   (j 优先级高于 i)
-```
+**为什么会有三成「浪费」？** 因为这个界必须对**最坏的周期组合**成立。当两个任务的周期互为质数、相位又最不利时，低优先级任务要等的空档最多。任务数越多，出现这种不利组合的可能性越大，所以界越保守。
 
-若所有 `R_i ≤ D_i`，则任务集可调度。这是硬实时系统验证的基础。
+反过来，如果周期之间是**整数倍关系**（比如 10 ms、20 ms、40 ms），实际可以做到接近 100% 的利用率——因为高优先级任务的释放时刻总能和低优先级对齐，不会出现碎片化的空档。
+
+**这给出一条很实际的设计建议：把实时任务的周期设计成整数倍。** 同样的任务集，周期取 10/20/40 比取 10/17/33 能多跑两三成的负载，而这件事在系统设计阶段就能定下来，比后期调优便宜得多。
+
+另外两条：
+
+- **EDF（最早截止期优先）的上界是 100%**，不随任务数下降。代价是运行时开销更大（每次都要比较绝对截止期），而且超载时的行为更难预测——RMS 超载时是低优先级任务先崩，EDF 超载时可能所有任务一起崩。
+- **上面算的都是单核。** 多核的可调度性分析要复杂得多，简单的利用率界在多核上不成立。
 
 ## 常见坑
 

@@ -97,14 +97,27 @@ summary: 操作系统的内核结构、系统调用与陷入机制，理解用�
 
 ## 例子：一次 read 的路径
 
+`read(fd, buf, 4096)` 从发起到返回，各层分别花多久：
+
 ```text
-用户程序 read(fd, buf, n)
-  → libc 封装
-  → syscall 指令陷入内核
-  → 内核检查 fd 权限，调用文件系统
-  → 数据从内核缓冲复制到用户 buf
-  → 返回用户态，恢复现场
+用户态 → 内核态（syscall 指令、参数校验）     约 0.2 μs
+VFS 层解析 fd、找到 inode                     约 0.1 μs
+查页缓存
+  命中  → 从内核页拷到用户 buf               约 1.0 μs
+  未命中 → 走文件系统 + 块层 + 驱动 + 设备
+           机械盘                            约 10000 μs
+           固态盘                            约  100 μs
 ```
+
+**页缓存命中时总共约 1.3 μs，未命中走 SSD 约 100 μs，差了近百倍。**
+
+这解释了两件事：
+
+**一、为什么页缓存命中率是文件 I/O 最重要的指标。** 命中率从 99% 降到 95%，平均耗时从 `0.99×1.3 + 0.01×100 = 2.3 μs` 变成 `0.95×1.3 + 0.05×100 = 6.2 μs`，慢了快三倍——**四个百分点换来三倍**，和前面 Cache 那一页是同一个形状。
+
+**二、为什么小而频繁的 read 很亏。** 系统调用那 0.2 μs 是固定开销，读 4 字节和读 4 KB 都要付。一个按字节读文件的程序，每读一字节付 0.3 μs，读 1 MB 要 0.3 秒；换成一次读 64 KB，只要 16 次系统调用，总共几十微秒。
+
+**所以 `fread` 这类带缓冲的库函数不是多此一举**——它存在的全部理由就是把 N 次系统调用攒成一次。直接用 `read` 逐字节读，等于主动放弃了这层优化。
 
 ## 深化：频繁系统调用很贵
 
@@ -117,13 +130,39 @@ summary: 操作系统的内核结构、系统调用与陷入机制，理解用�
 
 ## 进阶：系统调用成本优化
 
-优化方向：
+那 0.2 μs 的系统调用开销，近年其实变贵了：
 
-- vDSO 把部分只读内核数据映射到用户态，避免陷入；
-- io_uring 用环形队列批量提交 I/O，减少系统调用次数；
-- 用户态驱动（DPDK/SPDK）绕过内核协议栈。
+<figure class="fig">
+<svg viewBox="0 0 760 274" class="dg" role="img" aria-label="图 3：一次 read 各层耗时与页缓存命中与否的差距">
+<text class="th" x="380" y="28" text-anchor="middle">命中页缓存与否，差了近百倍</text>
+<text class="ts" x="24" y="76" dominant-baseline="middle">进出内核</text>
+<rect class="b1" x="170" y="62" width="30" height="26" rx="4"/>
+<text class="ts" x="208" y="76" dominant-baseline="middle">约 0.2 微秒，固定开销，读多读少都要付</text>
+<text class="ts" x="24" y="112" dominant-baseline="middle">VFS 与查缓存</text>
+<rect class="b2" x="170" y="98" width="18" height="26" rx="4"/>
+<text class="ts" x="196" y="112" dominant-baseline="middle">约 0.1 微秒</text>
+<text class="ts" x="24" y="148" dominant-baseline="middle">命中，拷到用户区</text>
+<rect class="b2" x="170" y="134" width="150" height="26" rx="4"/>
+<text class="ts" x="328" y="148" dominant-baseline="middle">约 1.0 微秒，合计约 1.3 微秒</text>
+<text class="ts" x="24" y="184" dominant-baseline="middle">未命中，走固态盘</text>
+<rect class="b4" x="170" y="170" width="520" height="26" rx="4"/>
+<text class="ts" x="430" y="184" text-anchor="middle" dominant-baseline="middle">约 100 微秒</text>
+<text class="ta" x="380" y="220" text-anchor="middle">命中率从 99% 掉到 95%，平均耗时就从 2.3 涨到 6.2 微秒</text>
+<rect class="bg" x="40" y="234" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="251" text-anchor="middle" dominant-baseline="middle">所以带缓冲的库函数不是多此一举，它省的是固定开销那一项</text>
+</svg>
+<figcaption>图 3：最上面那条很短的格子，乘以调用次数之后往往最贵</figcaption>
+</figure>
 
-这些本质都是「减少用户态/内核态往返」。
+**幽灵与熔断漏洞的缓解措施，让系统调用贵了一截。** KPTI（内核页表隔离）要求每次进出内核都切换页表，顺带刷掉部分 TLB；加上各种间接分支屏障，一次系统调用的开销在部分负载上涨了两到三倍。这是 2018 年之后很多 I/O 密集型服务莫名变慢的原因。
+
+工程上有三条减少系统调用次数的常用手段：
+
+- **批量接口。** `readv` / `writev` 一次传多个缓冲区；`epoll_wait` 一次返回多个就绪事件。一次调用办多件事，固定开销被摊薄。
+- **内存映射。** `mmap` 之后读文件变成读内存，不再走系统调用；代价是缺页处理，而且文件变化的语义更微妙。
+- **异步与轮询接口。** `io_uring` 用一对共享内存的环形队列提交和收割请求，高负载下可以完全不进内核——**这正好对应前面「中断频率太高就上 DMA」的同一个思路，只是发生在软件层**。
+
+反过来，`vDSO` 是另一个方向的优化：把 `gettimeofday` 这类不需要特权的调用做成用户态可直接读的内存页，**连那 0.2 μs 都省掉**。
 
 ## 常见坑
 

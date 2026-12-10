@@ -92,14 +92,31 @@ summary: 连续、链式与索引三种文件分配方式的空间利用、访�
 
 ## 例子：索引容量计算
 
-```text
-块大小 4 KB，磁盘地址 4 B
-单级索引可存 4096/4 = 1024 个地址
-每块 4 KB → 单级索引文件最大 1024 × 4 KB = 4 MB
+经典的多级索引 inode：12 个直接块 + 1 个一级间接 + 1 个二级 + 1 个三级。块大小 4 KB，指针 4 字节，所以**每个索引块能放 1024 个指针**。
 
-混合索引：10 个直接地址 + 1 个一级间接
-最大 ≈ 10×4KB + 1024×4KB ≈ 4.04 MB
+```text
+直接         12 × 4 KB              =  48 KB
+一级间接   1024 × 4 KB              =   4 MB
+二级间接   1024² × 4 KB             =   4 GB
+三级间接   1024³ × 4 KB             =   4 TB
+                                     ────────
+最大文件 ≈ 4 TB + 4 GB + 4 MB + 48 KB
 ```
+
+**更有意思的是访问代价随文件偏移跳变：**
+
+| 访问第 N 块 | 范围 | 额外读索引块 | 总访存 |
+| --- | --- | --- | --- |
+| N < 12 | 前 48 KB | 0 次 | 1 次 |
+| 12 ≤ N < 1036 | 48 KB ~ 4 MB | 1 次 | 2 次 |
+| 到 4 GB | — | 2 次 | 3 次 |
+| 到 4 TB | — | 3 次 | 4 次 |
+
+**读一个 3 TB 文件末尾的一个块，要先读三个索引块。** 缓存没命中的话就是四次磁盘访问，而读文件开头只要一次。
+
+这个设计的取舍很清楚：**小文件快（绝大多数文件都在 48 KB 以内，一次搞定），大文件慢但能支持**。它赌的是「小文件占绝大多数」，而这个假设在通用文件系统里基本成立。
+
+现代文件系统（ext4、XFS）改用**区段（extent）**：不记每一块的指针，而是记「从第 X 块开始连续 Y 块」。一个连续的 1 GB 文件可能只需要一条记录——**对大文件是数量级的改善，而小文件仍然保留了直接块的快路径**。
 
 ## 深化：FAT 的取舍
 
@@ -112,13 +129,40 @@ summary: 连续、链式与索引三种文件分配方式的空间利用、访�
 
 ## 进阶：日志结构文件系统
 
-LFS 把整个磁盘当作日志，顺序追加写入，再异步回收旧块：
+LFS 的想法很激进：**把整个磁盘当成一条只能追加的日志**。
 
-- 写性能高，适合写多读少；
-- 垃圾回收复杂；
-- 崩溃一致性相对简单。
+<figure class="fig">
+<svg viewBox="0 0 760 276" class="dg" role="img" aria-label="图 3：日志结构文件系统把所有写变成顺序追加，代价是要做垃圾回收">
+<text class="th" x="380" y="28" text-anchor="middle">所有写都变成顺序追加</text>
+<text class="ts" x="24" y="80" dominant-baseline="middle">传统做法</text>
+<rect class="b4" x="110" y="62" width="70" height="36" rx="5"/>
+<rect class="b2" x="190" y="62" width="70" height="36" rx="5"/>
+<rect class="b4" x="270" y="62" width="70" height="36" rx="5"/>
+<rect class="b2" x="350" y="62" width="70" height="36" rx="5"/>
+<rect class="b4" x="430" y="62" width="70" height="36" rx="5"/>
+<text class="ts" x="560" y="80" dominant-baseline="middle">原地改写，磁头来回跑</text>
+<text class="ts" x="24" y="140" dominant-baseline="middle">日志结构</text>
+<rect class="b2" x="110" y="122" width="470" height="36" rx="5"/>
+<text class="ts" x="345" y="140" text-anchor="middle" dominant-baseline="middle">一路往后追加，永远是顺序写</text>
+<text class="ts" x="640" y="140" dominant-baseline="middle">快得多</text>
+<text class="ta" x="380" y="186" text-anchor="middle">代价：旧版本的数据块散落各处，要靠垃圾回收腾空间</text>
+<rect class="bg" x="40" y="200" width="680" height="62" rx="9"/>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">回收时要把还有效的块搬到新位置，这又产生写放大</text>
+<text class="ts" x="380" y="238" text-anchor="middle" dominant-baseline="middle">磁盘越满，一段里有效块越多，搬得越多，回收越贵</text>
+<text class="ts" x="380" y="258" text-anchor="middle" dominant-baseline="middle">所以这类系统都要留出空闲比例，不能用到 95% 以上</text>
+</svg>
+<figcaption>图 3：顺序写的收益是即时的，垃圾回收的代价是延后的</figcaption>
+</figure>
 
-它与传统原地更新文件系统形成鲜明对比，体现了「以顺序换随机」的思想。
+LFS 本身在通用文件系统里没流行起来，但**它的思路被完整继承了下来**，而且继承得非常成功：
+
+- **固态盘的 FTL。** 闪存不能原地改写（要先擦除整块），所以主控层干的就是 LFS 那一套：新数据写到空闲页，旧页标记失效，后台做垃圾回收。**你每天都在用 LFS，只是它藏在固态盘里面。**
+- **LSM-Tree 存储引擎。** LevelDB、RocksDB、HBase 全是这个结构：写入先进内存表，满了顺序刷成一个文件，后台做合并（compaction）。合并就是垃圾回收换了个名字。
+- **写时复制文件系统。** ZFS、Btrfs 不原地改写，而是写新块再换指针——这也是快照能几乎零成本的原因。
+
+三者有一个共同的代价曲线：**空间利用率越高，回收越贵**。固态盘要留超额配置（over-provisioning），RocksDB 要留磁盘空间给 compaction，ZFS 建议池别超过 80%。
+
+**所以「磁盘还有 5% 空间」在这类系统上不是「还能用一会儿」，而是「性能已经开始崩了」**——这是运维上最容易踩的一脚。
 
 ## 常见坑
 

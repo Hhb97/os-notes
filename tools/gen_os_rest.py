@@ -92,9 +92,9 @@ FIG_BUFFERING = '''<figure class="fig">
 <text class="ts" x="380" y="75" dominant-baseline="middle">写的时候不能读，串行</text>
 <text class="ts" x="40" y="127" dominant-baseline="middle">双缓冲</text>
 <rect class="b3" x="150" y="110" width="95" height="34" rx="7"/>
-<text class="ts" x="197" y="127" text-anchor="middle" dominant-baseline="middle">缓冲A</text>
+<text class="ts" x="197" y="127" text-anchor="middle" dominant-baseline="middle">缓冲 A</text>
 <rect class="b3" x="255" y="110" width="95" height="34" rx="7"/>
-<text class="ts" x="302" y="127" text-anchor="middle" dominant-baseline="middle">缓冲B</text>
+<text class="ts" x="302" y="127" text-anchor="middle" dominant-baseline="middle">缓冲 B</text>
 <text class="ts" x="380" y="127" dominant-baseline="middle">一个写一个读，可重叠</text>
 <text class="ts" x="40" y="179" dominant-baseline="middle">循环缓冲</text>
 <rect class="b2" x="150" y="162" width="45" height="34" rx="7"/>
@@ -213,21 +213,69 @@ write(
    '使用多级索引、链接索引或混合索引（直接+间接地址）。'),
   ('FAT 相比隐式链接的优势是什么？',
    '链接指针集中在 FAT 表中并可常驻内存，随机访问不必逐块读磁盘上的指针。')],
- example=('索引容量计算', '''```text
-块大小 4 KB，磁盘地址 4 B
-单级索引可存 4096/4 = 1024 个地址
-每块 4 KB → 单级索引文件最大 1024 × 4 KB = 4 MB
+ example=('索引容量计算', '''
+经典的多级索引 inode：12 个直接块 + 1 个一级间接 + 1 个二级 + 1 个三级。块大小 4 KB，指针 4 字节，所以**每个索引块能放 1024 个指针**。
 
-混合索引：10 个直接地址 + 1 个一级间接
-最大 ≈ 10×4KB + 1024×4KB ≈ 4.04 MB
-```'''),
- advanced=('日志结构文件系统', '''LFS 把整个磁盘当作日志，顺序追加写入，再异步回收旧块：
+```text
+直接         12 × 4 KB              =  48 KB
+一级间接   1024 × 4 KB              =   4 MB
+二级间接   1024² × 4 KB             =   4 GB
+三级间接   1024³ × 4 KB             =   4 TB
+                                     ────────
+最大文件 ≈ 4 TB + 4 GB + 4 MB + 48 KB
+```
 
-- 写性能高，适合写多读少；
-- 垃圾回收复杂；
-- 崩溃一致性相对简单。
+**更有意思的是访问代价随文件偏移跳变：**
 
-它与传统原地更新文件系统形成鲜明对比，体现了「以顺序换随机」的思想。''')
+| 访问第 N 块 | 范围 | 额外读索引块 | 总访存 |
+| --- | --- | --- | --- |
+| N < 12 | 前 48 KB | 0 次 | 1 次 |
+| 12 ≤ N < 1036 | 48 KB ~ 4 MB | 1 次 | 2 次 |
+| 到 4 GB | — | 2 次 | 3 次 |
+| 到 4 TB | — | 3 次 | 4 次 |
+
+**读一个 3 TB 文件末尾的一个块，要先读三个索引块。** 缓存没命中的话就是四次磁盘访问，而读文件开头只要一次。
+
+这个设计的取舍很清楚：**小文件快（绝大多数文件都在 48 KB 以内，一次搞定），大文件慢但能支持**。它赌的是「小文件占绝大多数」，而这个假设在通用文件系统里基本成立。
+
+现代文件系统（ext4、XFS）改用**区段（extent）**：不记每一块的指针，而是记「从第 X 块开始连续 Y 块」。一个连续的 1 GB 文件可能只需要一条记录——**对大文件是数量级的改善，而小文件仍然保留了直接块的快路径**。
+'''),
+ advanced=('日志结构文件系统', '''
+LFS 的想法很激进：**把整个磁盘当成一条只能追加的日志**。
+
+<figure class="fig">
+<svg viewBox="0 0 760 276" class="dg" role="img" aria-label="图 3：日志结构文件系统把所有写变成顺序追加，代价是要做垃圾回收">
+<text class="th" x="380" y="28" text-anchor="middle">所有写都变成顺序追加</text>
+<text class="ts" x="24" y="80" dominant-baseline="middle">传统做法</text>
+<rect class="b4" x="110" y="62" width="70" height="36" rx="5"/>
+<rect class="b2" x="190" y="62" width="70" height="36" rx="5"/>
+<rect class="b4" x="270" y="62" width="70" height="36" rx="5"/>
+<rect class="b2" x="350" y="62" width="70" height="36" rx="5"/>
+<rect class="b4" x="430" y="62" width="70" height="36" rx="5"/>
+<text class="ts" x="560" y="80" dominant-baseline="middle">原地改写，磁头来回跑</text>
+<text class="ts" x="24" y="140" dominant-baseline="middle">日志结构</text>
+<rect class="b2" x="110" y="122" width="470" height="36" rx="5"/>
+<text class="ts" x="345" y="140" text-anchor="middle" dominant-baseline="middle">一路往后追加，永远是顺序写</text>
+<text class="ts" x="640" y="140" dominant-baseline="middle">快得多</text>
+<text class="ta" x="380" y="186" text-anchor="middle">代价：旧版本的数据块散落各处，要靠垃圾回收腾空间</text>
+<rect class="bg" x="40" y="200" width="680" height="62" rx="9"/>
+<text class="ts" x="380" y="218" text-anchor="middle" dominant-baseline="middle">回收时要把还有效的块搬到新位置，这又产生写放大</text>
+<text class="ts" x="380" y="238" text-anchor="middle" dominant-baseline="middle">磁盘越满，一段里有效块越多，搬得越多，回收越贵</text>
+<text class="ts" x="380" y="258" text-anchor="middle" dominant-baseline="middle">所以这类系统都要留出空闲比例，不能用到 95% 以上</text>
+</svg>
+<figcaption>图 3：顺序写的收益是即时的，垃圾回收的代价是延后的</figcaption>
+</figure>
+
+LFS 本身在通用文件系统里没流行起来，但**它的思路被完整继承了下来**，而且继承得非常成功：
+
+- **固态盘的 FTL。** 闪存不能原地改写（要先擦除整块），所以主控层干的就是 LFS 那一套：新数据写到空闲页，旧页标记失效，后台做垃圾回收。**你每天都在用 LFS，只是它藏在固态盘里面。**
+- **LSM-Tree 存储引擎。** LevelDB、RocksDB、HBase 全是这个结构：写入先进内存表，满了顺序刷成一个文件，后台做合并（compaction）。合并就是垃圾回收换了个名字。
+- **写时复制文件系统。** ZFS、Btrfs 不原地改写，而是写新块再换指针——这也是快照能几乎零成本的原因。
+
+三者有一个共同的代价曲线：**空间利用率越高，回收越贵**。固态盘要留超额配置（over-provisioning），RocksDB 要留磁盘空间给 compaction，ZFS 建议池别超过 80%。
+
+**所以「磁盘还有 5% 空间」在这类系统上不是「还能用一会儿」，而是「性能已经开始崩了」**——这是运维上最容易踩的一脚。
+''')
 )
 
 write(
@@ -286,24 +334,76 @@ write(
    '条带化加分布式校验，允许坏一块盘，写操作有读改写惩罚。'),
   ('为什么 RAID 不能替代备份？',
    'RAID 只防磁盘故障，无法防止误删除、勒索软件或站点级灾难。')],
- example=('可用性计算', '''```text
-MTBF = 10000 小时，MTTR = 2 小时
-可用性 = 10000 / (10000 + 2) ≈ 0.9998 = 99.98%
+ example=('可用性计算', '''
+8 块 4 TB 盘组 RAID 5，坏一块之后重建要多久、能不能重建成功：
 
-若 MTTR 降到 0.5 小时：
-可用性 ≈ 99.995%
-```'''),
- advanced=('从 RAID 到分布式存储', '''RAID 的思想在分布式系统中扩展为：
+```text
+重建要读的数据 = 7 × 4 TB = 28 TB
+按 100 MB/s 算 = 28e12 ÷ 100e6 = 280000 秒 ≈ 78 小时
+```
 
-- 副本（类似 RAID 1）；
-- 纠删码（类似 RAID 5/6）；
-- 分片与并行读写（类似 RAID 0）。
+**三天多的重建窗口，这期间阵列没有任何冗余。** 再坏一块就全丢了。
 
-区别在于网络延迟与节点故障概率远高于单机磁盘。''')
+更麻烦的是不可恢复读错误（URE）。企业级盘的标称 URE 率约为每读 10^14 位出一个：
+
+```text
+28 TB = 28e12 字节 × 8 = 2.24e14 位
+期望遇到的 URE 数 = 2.24e14 ÷ 1e14 = 2.24 个
+```
+
+**期望会碰到两个多读不出来的扇区。** 而 RAID 5 重建时每一块数据都需要，碰到一个就重建失败。
+
+这就是大容量盘时代 RAID 5 被劝退的原因：
+
+| 方案 | 容错 | 重建时碰到 URE |
+| --- | --- | --- |
+| RAID 5 | 坏 1 块 | **重建失败，数据全丢** |
+| RAID 6 | 坏 2 块 | 还有一层冗余，能扛过去 |
+| RAID 10 | 每组坏 1 块 | 重建只读镜像盘，读 4 TB 不是 28 TB |
+
+**RAID 10 的重建量只有 RAID 5 的七分之一**，所以重建窗口也短得多（约 11 小时），碰到 URE 的期望值降到 0.32。代价是只有 50% 的空间利用率。
+
+一条经验：**盘越大，越该往 RAID 6 或 RAID 10 走**。4 TB 以上的盘做 RAID 5，等于把整个阵列押在「三天内不出第二个问题」上。
+'''),
+ advanced=('从 RAID 到分布式存储', '''
+重建窗口这个概念，是理解分布式存储为什么长那样的钥匙：
+
+<figure class="fig">
+<svg viewBox="0 0 760 272" class="dg" role="img" aria-label="图 3：RAID 重建与分布式存储重建的并行度差别">
+<text class="th" x="380" y="28" text-anchor="middle">同样恢复 4 TB，谁来读、谁来写</text>
+<rect class="bg" x="30" y="52" width="330" height="140" rx="10"/>
+<text class="th" x="195" y="74" text-anchor="middle">RAID 5 重建</text>
+<text class="ts" x="195" y="104" text-anchor="middle">读另外 7 块盘的全部数据</text>
+<text class="ts" x="195" y="128" text-anchor="middle">全部写到同一块新盘</text>
+<text class="ts" x="195" y="152" text-anchor="middle">瓶颈是那一块新盘的写入速度</text>
+<text class="ta" x="195" y="178" text-anchor="middle">约 78 小时</text>
+<rect class="bg" x="400" y="52" width="330" height="140" rx="10"/>
+<text class="th" x="565" y="74" text-anchor="middle">分布式存储重建</text>
+<text class="ts" x="565" y="104" text-anchor="middle">丢失的副本分散在几百块盘上</text>
+<text class="ts" x="565" y="128" text-anchor="middle">几百块盘同时读，同时写</text>
+<text class="ts" x="565" y="152" text-anchor="middle">没有单点瓶颈</text>
+<text class="ta" x="565" y="178" text-anchor="middle">几十分钟</text>
+<text class="ta" x="380" y="216" text-anchor="middle">重建从几天压到几十分钟，期间再坏一块的概率低几个数量级</text>
+<rect class="bg" x="40" y="230" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="247" text-anchor="middle" dominant-baseline="middle">所以分布式存储的可靠性不是靠多存几份，是靠恢复得快</text>
+</svg>
+<figcaption>图 3：把「一块盘的数据」摊到几百块盘上，重建就能并行</figcaption>
+</figure>
+
+**这条推理链值得记住**：数据可靠性取决于「两次故障撞在一起」的概率；这个概率正比于重建窗口的长度；所以**缩短重建窗口比增加冗余度更有效**。
+
+分布式存储的几个设计都从这里来：
+
+- **数据切成小块打散。** 一个 4 TB 的盘上的数据，被切成几万个块分散在几百块盘上。坏一块盘，这几万个块可以在几百块盘上并行重建。
+- **副本不放在同一机架。** 机架掉电是相关故障，三副本在同一机架等于只有一副本。
+- **纠删码替代多副本。** 10 数据块 + 4 校验块，能容忍坏 4 块，空间开销只有 1.4 倍（三副本是 3 倍）。代价是重建时要读 10 个块来算 1 个，**重建流量更大**——所以它适合冷数据，热数据仍然用多副本。
+
+最后一行又回到了同一个权衡：**纠删码省空间，多副本省重建带宽**。而选哪个，取决于你更怕「存不下」还是更怕「恢复慢」。
+''')
 )
 
 write(
- 'io/driver','基础',['I/O系统','设备驱动','设备独立性','中断'],
+ 'io/driver','基础',['I/O 系统','设备驱动','设备独立性','中断'],
  'I/O 系统的层次结构、设备驱动程序的作用与设备独立性，理解为什么应用不直接操作硬件。',
  'I/O 系统与设备驱动',
  ['I/O 系统分层：用户层 → 设备独立层 → 驱动层 → 中断处理 → 硬件。',
@@ -341,7 +441,7 @@ write(
      head='驱动是硬件差异的隔离层',
      foot='块/字符/网络设备语义不同 · 中断负责完成通知'),
  ('驱动在内核态',
-  ['驱动Bug可能导致内核崩溃，比普通应用危害大。',
+  ['驱动 Bug 可能导致内核崩溃，比普通应用危害大。',
    '用户态驱动框架（如 UIO/DPDK）降低内核风险但增加复杂度。',
    '驱动要做严格的输入校验与错误处理。'],
  ('设备文件', 'Unix 把设备抽象为文件，应用用 open/read/ioctl 统一访问。')),
@@ -355,22 +455,83 @@ write(
    '块设备按固定块寻址可随机访问；字符设备按字节流顺序访问。'),
   ('I/O 控制方式的演进方向是什么？',
    '从程序查询到中断再到 DMA，逐步减少 CPU 对数据搬运的参与。')],
- example=('一次 read 的分层', '''```text
-应用 read(fd, buf, n)
-  → 系统调用入口
-  → 设备独立层检查权限与缓冲
-  → 驱动把请求转成设备命令
-  → 设备完成并中断
-  → 中断处理标记完成，唤醒等待进程
-  → 数据返回用户缓冲
-```'''),
- advanced=('异步 I/O 与轮询', '''传统 I/O 用中断通知，但高频设备下中断本身成为开销。优化方向：
+ example=('一次 read 的分层', '''
+中断处理为什么要分成上下两半，用网卡收包算一次就清楚了。
 
-- 轮询模式驱动（DPDK/SPDK）主动检查完成队列；
-- io_uring 用共享环形缓冲区批量提交/收割；
-- 混合模式在低负载用中断、高负载切轮询。
+**假设全部在中断里处理**：万兆网卡满载时每秒约 80 万个包，每个包的协议栈处理约 2 μs：
 
-这与网络协议栈的「减少陷入次数」思想一致。''')
+```text
+中断里要花的时间 = 80 万 × 2 μs = 1.6 秒/秒
+```
+
+**超过 100%，而且这期间中断是关着的**——其他设备的中断全部被挡住，系统失去响应。
+
+**分成上下半部之后：**
+
+```text
+上半部（关中断）  只做三件事：
+    从网卡取走数据、清中断标志、把包挂到队列
+    约 0.2 μs × 80 万 = 0.16 秒/秒，占 16%
+
+下半部（开中断）  协议栈处理
+    约 1.8 μs × 80 万 = 1.44 秒/秒
+    但它在开中断的环境里跑，可以被更紧急的中断打断
+    也可以被调度到别的核上
+```
+
+**关键不是总时间变少了（并没有），是那 1.44 秒从「关中断」挪到了「开中断」。**
+
+这一条决定了上半部的设计原则：
+
+```text
+能挪到下半部的，一律挪走
+上半部只做「不做不行」的事：
+  - 从设备硬件里取走数据（晚了会被覆盖）
+  - 清中断标志（不清会反复触发）
+  - 记录一个「有活要干」的标记
+```
+
+前面算中断延迟时说「第二段最不可控，而它由你的代码决定」——**上下半部划分就是控制那一段最主要的手段**。
+'''),
+ advanced=('异步 I/O 与轮询', '''
+四种 I/O 模型，区别只在「谁等、等什么」：
+
+<figure class="fig">
+<svg viewBox="0 0 760 290" class="dg" role="img" aria-label="图 3：四种 I/O 模型在等待与数据拷贝上的差别">
+<text class="th" x="380" y="28" text-anchor="middle">四种模型，区别在谁等、等什么</text>
+<rect class="b4" x="40" y="62" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="81" text-anchor="middle" dominant-baseline="middle">阻塞</text>
+<text class="ta" x="250" y="86">线程挂起，一个连接占一个线程</text>
+<rect class="b3" x="40" y="108" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="127" text-anchor="middle" dominant-baseline="middle">非阻塞轮询</text>
+<text class="ta" x="250" y="132">反复问「好了没」，白烧 CPU</text>
+<rect class="b2" x="40" y="154" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="173" text-anchor="middle" dominant-baseline="middle">多路复用</text>
+<text class="ta" x="250" y="178">一个线程等一批，就绪了再去读</text>
+<rect class="b1" x="40" y="200" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="219" text-anchor="middle" dominant-baseline="middle">真异步</text>
+<text class="ta" x="250" y="224">连拷贝都交给内核，完成后通知你</text>
+<text class="ta" x="380" y="258" text-anchor="middle">前三种在「数据拷贝到用户区」那一步都还是同步的</text>
+<rect class="bg" x="40" y="268" width="680" height="18" rx="7"/>
+<text class="ts" x="380" y="278" text-anchor="middle" dominant-baseline="middle">只有第四种，从等待到拷贝全程不占用你的线程</text>
+</svg>
+<figcaption>图 3：多路复用常被叫成「异步」，但它的 read 仍然是同步的</figcaption>
+</figure>
+
+**第三行和第四行的区别最常被混淆。** `epoll` 告诉你「这个 fd 可读了」，然后你还要自己调 `read` 把数据从内核拷到用户区——这一步是同步的，会占用你的线程。真异步（`io_uring` 的某些模式、Windows IOCP）是「你提交一个请求，内核把数据放好了再通知你」，拷贝那一步也不占你的线程。
+
+对大多数服务来说这个差别不大，因为拷贝只要几微秒。**但在超高并发下它会变成瓶颈**：十万个连接、每个每秒几次读，光拷贝就能吃掉一个核。
+
+回到轮询那一行，它也不是一无是处：
+
+```text
+低延迟场景（高频交易、DPDK 收包）反而会主动选轮询
+因为中断本身有几微秒的进出开销，而轮询没有
+代价是一个核 100% 空转，专门用来盯着网卡
+```
+
+**所以这四种模型没有优劣顺序，只有「每秒事件多少」这个维度**：事件稀疏时阻塞最简单，中等密度时多路复用最划算，极高密度时轮询反而最快——**和前面 I/O 那一章「轮询、中断、DMA 按事件频率选」是完全同一条规律**。
+''')
 )
 
 write(
@@ -426,21 +587,100 @@ write(
    '设备仍在按物理地址读写；释放或换出会导致数据写到错误位置。'),
   ('为什么需要 fsync？',
    'write 可能只写入页缓存；fsync 强制回写磁盘，保证掉电后数据持久。')],
- example=('循环缓冲判空判满', '''```c
-// 留一个空槽：head == tail 为空
-// (tail + 1) % N == head 为满
-if ((tail + 1) % N != head) {
-    buf[tail] = item;
-    tail = (tail + 1) % N;
-}
-```'''),
- advanced=('DMA 与内存屏障', '''多核系统上，DMA 完成标志与数据可见性需要内存屏障：
+ example=('循环缓冲判空判满', '''
+环形缓冲区的经典难题：`head == tail` 既可能是空，也可能是满。三种解法：
 
-- 设备写内存后，CPU 需要 acquire 语义才能看到最新数据；
-- CPU 提交描述符给设备前，需要 release 语义确保描述符先可见；
-- 驱动常用 `dma_rmb()` / `dma_wmb()` 这类专用屏障。
+**一、牺牲一个槽位。**
 
-这解释了为什么「标志已置位但数据还是旧的」这类 bug 很难复现。''')
+```c
+空：head == tail
+满：(tail + 1) % N == head
+```
+
+最常见，代价是 N 个槽只能装 N-1 个。实现最简单，判断只用两个指针。
+
+**二、加一个计数器。**
+
+```c
+空：count == 0
+满：count == N
+```
+
+不浪费槽位，但多了一个共享变量——**在单生产者单消费者的场景下，这反而是倒退**：原来 head 只被生产者写、tail 只被消费者写，天然无竞争；加了 count 之后两边都要改它，就需要原子操作或锁。
+
+**三、用不取模的绝对序号。**
+
+```c
+head 和 tail 一直累加，不取模
+空：head == tail
+满：tail - head == N
+取下标时才 index = pos & (N - 1)      // 要求 N 是 2 的幂
+```
+
+既不浪费槽位，也不需要额外同步。代价是容量必须是 2 的幂，以及要处理序号回绕（用无符号整数相减，自然正确）。
+
+**Linux 的 kfifo 用的就是第三种。** 它在单生产者单消费者下完全无锁——这是环形缓冲最有价值的性质：**两端各写各的变量，靠内存屏障保证顺序即可，不需要互斥。**
+
+选哪一种的判据很简单：
+
+```text
+多生产者或多消费者  → 反正要加锁，用方案二最清楚
+单生产单消费        → 方案三，无锁
+图省事、容量不敏感   → 方案一
+```
+'''),
+ advanced=('DMA 与内存屏障', '''
+DMA 和 CPU 同时碰同一块内存时，有两个容易被忽略的坑：
+
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 3：DMA 与 CPU 缓存之间可能出现的两种不一致">
+<text class="th" x="380" y="28" text-anchor="middle">DMA 绕过了 CPU，也绕过了它的缓存</text>
+<rect class="b4" x="30" y="56" width="330" height="136" rx="10"/>
+<text class="th" x="195" y="78" text-anchor="middle">设备写内存，CPU 读到旧值</text>
+<text class="ts" x="195" y="106" text-anchor="middle">DMA 把新数据写进内存</text>
+<text class="ts" x="195" y="130" text-anchor="middle">但 CPU 缓存里还是旧的那份</text>
+<text class="ts" x="195" y="154" text-anchor="middle">读出来是旧数据</text>
+<text class="ta" x="195" y="180" text-anchor="middle">要先让缓存失效</text>
+<rect class="b4" x="400" y="56" width="330" height="136" rx="10"/>
+<text class="th" x="565" y="78" text-anchor="middle">CPU 写内存，设备读到旧值</text>
+<text class="ts" x="565" y="106" text-anchor="middle">CPU 写进了自己的缓存</text>
+<text class="ts" x="565" y="130" text-anchor="middle">还没刷回内存</text>
+<text class="ts" x="565" y="154" text-anchor="middle">DMA 从内存读到的是旧的</text>
+<text class="ta" x="565" y="180" text-anchor="middle">要先把缓存刷回去</text>
+<text class="ta" x="380" y="216" text-anchor="middle">两个方向各要一次缓存操作，漏一个就是随机的数据错乱</text>
+<rect class="bg" x="40" y="230" width="680" height="46" rx="9"/>
+<text class="ts" x="380" y="248" text-anchor="middle" dominant-baseline="middle">x86 的缓存一致性协议会自动处理，ARM 等平台要驱动自己做</text>
+<text class="ts" x="380" y="268" text-anchor="middle" dominant-baseline="middle">所以同一份驱动代码移植过去，会出现查不出原因的偶发错误</text>
+</svg>
+<figcaption>图 3：这类 bug 的特征是「概率出现、换台机器就好了」</figcaption>
+</figure>
+
+驱动里对应的是两个操作（名字各平台不同，含义一样）：
+
+```text
+设备要读内存前   → 把 CPU 缓存刷回内存（flush / clean）
+设备写完内存后   → 让 CPU 缓存失效（invalidate）
+```
+
+**x86 上硬件自动保证一致性**（DMA 会参与缓存一致性协议），所以在 x86 上写的驱动漏掉这两步也能跑。搬到 ARM 上就会出问题——而且是偶发的、和时序相关的，几乎无法稳定复现。
+
+第二个坑是**编译器和 CPU 的重排序**，这一点和前面同步那一章完全同源：
+
+```c
+// 错误：描述符可能还没写完，设备就被启动了
+desc->addr = buf;
+desc->len  = n;
+writel(1, REG_START);      // 可能被重排到前面
+
+// 正确
+desc->addr = buf;
+desc->len  = n;
+wmb();                     // 写屏障，保证上面两行先完成
+writel(1, REG_START);
+```
+
+**设备看到的顺序和代码里的顺序不是一回事**，这和前面两个线程之间的可见性问题是同一个道理——只不过这次「另一个线程」是一块硬件，而它不会帮你补上屏障。
+''')
 )
 
 write(
@@ -485,20 +725,94 @@ write(
    '约 4.17 ms，即转半圈的时间。'),
   ('银行家算法中 Need 如何计算？',
    'Need = Max - Allocation。')],
- example=('综合题', '''```text
-页大小 4 KB，逻辑地址 0x12345678
-页号 = 0x12345，偏移 = 0x678
-若页表中页号 0x12345 → 页框 0xABCDE
-物理地址 = 0xABCDE000 + 0x678 = 0xABCDE678
-```'''),
- advanced=('从计算到机制', '''每个公式背后都是机制：
+ example=('综合题', '''
+一道把调度、内存、I/O 串起来的题：
 
-- 周转时间来自进程从到达到完成的真实时间线；
-- EMAT 来自 TLB 命中和缺失两条不同路径；
-- 磁盘访问时间来自机械运动的三段；
-- 银行家算法来自「试分配后是否仍能全部完成」。
+> 某系统页大小 4 KB、TLB 命中率 95%、TLB 1 ns、访存 100 ns、两级页表、缺页率 0.001、缺页处理 5 ms。某进程执行 1000 万条指令，平均每条访存 1.2 次。求执行时间（忽略 CPU 本身的执行时间）。
 
-能讲清机制，题目变形也不怕。''')
+**第一步，算一次访存的有效时间：**
+
+```text
+TLB 命中        ： 1 + 100            = 101 ns      概率 0.95
+TLB 未命中不缺页 ： 1 + 200 + 100      = 301 ns      概率 0.049
+缺页            ： 5 ms = 5,000,000 ns             概率 0.001
+
+EMAT = 0.95 × 101 + 0.049 × 301 + 0.001 × 5,000,000
+     = 95.95 + 14.75 + 5000
+     = 5110.7 ns
+```
+
+**第二步，算总时间：**
+
+```text
+总访存次数 = 1e7 × 1.2 = 1.2e7 次
+总时间     = 1.2e7 × 5110.7 ns ≈ 61.3 秒
+```
+
+**第三步，看时间花在哪：**
+
+```text
+TLB 命中那部分    95.95 / 5110.7 =  1.9%
+页表遍历那部分    14.75 / 5110.7 =  0.3%
+缺页那部分        5000  / 5110.7 = 97.8%
+```
+
+**千分之一的缺页率吃掉了 98% 的时间。**
+
+把缺页率降到万分之一（比如多给点物理内存）：
+
+```text
+EMAT = 0.95×101 + 0.0499×301 + 0.0001×5e6 = 95.95 + 15.02 + 500 = 611 ns
+总时间 = 1.2e7 × 611 ns ≈ 7.3 秒        快了 8.4 倍
+```
+
+**而如果去优化 TLB 命中率（95% → 99%），EMAT 只从 5110.7 降到 5098，快 0.2%。**
+
+这就是这类综合题真正要考的：**不是会不会套公式，是能不能看出哪一项在主导**。
+'''),
+ advanced=('从计算到机制', '''
+每个公式都该能从机制推出来，推不出来说明只是背下来了：
+
+<figure class="fig">
+<svg viewBox="0 0 760 264" class="dg" role="img" aria-label="图 3：常用公式与它们背后机制的对应">
+<text class="th" x="380" y="28" text-anchor="middle">公式是机制的记账方式</text>
+<rect class="b1" x="40" y="62" width="250" height="36" rx="8"/>
+<text class="ts" x="165" y="80" text-anchor="middle" dominant-baseline="middle">有效访存时间 EMAT</text>
+<text class="ta" x="310" y="85">三条路径各自的概率乘耗时</text>
+<rect class="b2" x="40" y="108" width="250" height="36" rx="8"/>
+<text class="ts" x="165" y="126" text-anchor="middle" dominant-baseline="middle">周转时间与等待时间</text>
+<text class="ta" x="310" y="131">完成减到达，再减掉真正在跑的那段</text>
+<rect class="b3" x="40" y="154" width="250" height="36" rx="8"/>
+<text class="ts" x="165" y="172" text-anchor="middle" dominant-baseline="middle">线程数 = 核数乘以某个系数</text>
+<text class="ta" x="310" y="177">等待时间占比越高，要越多线程喂饱核</text>
+<rect class="b5" x="40" y="200" width="250" height="36" rx="8"/>
+<text class="ts" x="165" y="218" text-anchor="middle" dominant-baseline="middle">RMS 利用率上界</text>
+<text class="ta" x="310" y="223">最坏周期组合下，低优先级还能挤进去多少</text>
+<text class="ta" x="380" y="256" text-anchor="middle">能从右边推出左边，题目怎么变形都不怕</text>
+</svg>
+<figcaption>图 3：右边那一列是左边的来源，不是对它的注解</figcaption>
+</figure>
+
+检验的办法是**改一个条件，看能不能解释结果怎么变**：
+
+```text
+如果页表变成四级，EMAT 公式怎么改？
+  → 未命中那一项从 1 + 200 + 100 变成 1 + 400 + 100
+    因为「遍历页表」这一步的次数就是层级数
+
+如果调度改成抢占式 SJF，等待时间怎么变？
+  → 短作业的等待变短，长作业变长，平均值下降
+    因为抢占让短作业不必等长作业跑完
+
+如果任务周期全是整数倍，RMS 上界还成立吗？
+  → 成立，但很保守，实际可以接近 100%
+    因为那个界是按最坏周期组合算的
+```
+
+**三个都能答上来，说明公式确实是从机制里长出来的。** 答不上来的那个，回去把对应的那一节重看——比把公式再抄十遍有用得多。
+
+考场上还有一个很实际的用法：**算完先看数量级对不对**。EMAT 算出来 5000 ns，比单次访存 100 ns 大 50 倍，这合理吗？合理——因为有千分之一的缺页，而缺页是 5 毫秒。能做这一步自检，就能挡住大部分低级计算错误。
+''')
 )
 
 write(
@@ -557,20 +871,68 @@ write(
    '分页按固定大小划分、消除外部碎片；分段按逻辑单位划分、便于共享与保护。'),
   ('write 返回意味着数据已落盘吗？',
    '不一定，可能只写入页缓存；需要 fsync 等机制保证持久化。')],
- example=('快速判断', '''```text
-两个线程同时更新计数器 → 互斥问题
-消费者等生产者放入数据 → 同步问题
-两人互等对方手里的资源 → 死锁
-低优先级任务一直得不到 CPU → 饥饿
-```'''),
- advanced=('建立概念地图', '''把易混点放进层次图：
+ example=('快速判断', '''
+看到描述就说出结论，每题五秒：
 
-- 并发层：进程 → 线程 → 同步 → 死锁；
-- 内存层：分区 → 分页 → 分段 → 置换；
-- 文件层：目录 → inode → 分配 → 缓存；
-- I/O 层：中断 → DMA → 缓冲 → 驱动。
+| 题目 | 答案 | 判断依据 |
+| --- | --- | --- |
+| 进程切换一定比线程切换慢吗 | 是，要换页表、刷 TLB | 看地址空间换不换 |
+| 时间片用完，进程进入什么状态 | 就绪，不是阻塞 | 还能被调度就是就绪 |
+| 死锁检测发现环，一定要杀进程吗 | 不一定，可抢占资源或回滚 | 看资源能不能被剥夺 |
+| 增加物理内存一定减少缺页吗 | FIFO 下不一定（Belady） | 看算法有没有栈性质 |
+| 虚拟内存是为了让程序跑得更快吗 | 不是，是为隔离和超配 | 它反而多了一层转换 |
+| 多级页表比单级页表快吗 | 更慢，但省空间 | 层级多一级就多一次访存 |
+| `epoll` 是异步 I/O 吗 | 不是，read 仍然同步 | 看拷贝那一步谁来做 |
+| 银行家算法判定不安全就会死锁吗 | 不会，只是系统不敢批 | 充分不必要条件 |
 
-复习时从任一点出发能说出它与上下层的关系，说明真正理解了。''')
+**错的题要记的不是答案，是「判断依据」那一列。** 答案会随题目变形，依据不会。
+
+比如第 4 题，下次可能问「LRU 下增加帧数会不会更差」——依据还是同一条：**看算法满不满足栈性质**。LRU 满足，所以不会；FIFO 不满足，所以会。
+
+第 5 题和第 6 题是同一类，都在提醒一件事：**很多机制的目的不是「更快」，而是「让某件原本不可能的事成为可能」**。虚存换来的是隔离和超配，多级页表换来的是省空间——它们都以性能为代价，而这个代价由 TLB 去补偿。
+'''),
+ advanced=('建立概念地图', '''
+把全书挂到一张四层的图上，复习时从任意一点出发都能走通：
+
+<figure class="fig">
+<svg viewBox="0 0 760 272" class="dg" role="img" aria-label="图 3：操作系统四层概念地图与层间关系">
+<text class="th" x="380" y="28" text-anchor="middle">四层地图，层内对比、层间串联</text>
+<rect class="b1" x="40" y="56" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="72" text-anchor="middle" dominant-baseline="middle">执行层</text>
+<text class="ts" x="380" y="90" text-anchor="middle" dominant-baseline="middle">进程与线程、状态转换、上下文切换的三种粒度</text>
+<rect class="b2" x="40" y="106" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="122" text-anchor="middle" dominant-baseline="middle">协调层</text>
+<text class="ts" x="380" y="140" text-anchor="middle" dominant-baseline="middle">调度算法、同步原语、死锁的四个必要条件</text>
+<rect class="b3" x="40" y="156" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="172" text-anchor="middle" dominant-baseline="middle">资源层</text>
+<text class="ts" x="380" y="190" text-anchor="middle" dominant-baseline="middle">地址转换、置换算法、工作集与抖动</text>
+<rect class="b5" x="40" y="206" width="680" height="44" rx="9"/>
+<text class="ts" x="380" y="222" text-anchor="middle" dominant-baseline="middle">持久层</text>
+<text class="ts" x="380" y="240" text-anchor="middle" dominant-baseline="middle">文件组织、索引与分配、缓冲与 I/O 模型</text>
+</svg>
+<figcaption>图 3：每层内部是对比关系，层与层之间是支撑关系</figcaption>
+</figure>
+
+用法是**从任意一点出发，向上和向下各走一步**：
+
+```text
+从「缺页」出发
+  向下：要读磁盘，于是牵出 I/O 分层和磁盘调度
+  向上：当前进程被阻塞，于是牵出状态转换和调度
+  横向：缺页率和置换算法、工作集大小都相关
+```
+
+```text
+从「上下文切换」出发
+  向下：要换页表、刷 TLB，于是牵出地址转换
+  向上：谁来决定切给谁，于是牵出调度算法
+  横向：线程切换、进程切换、跨核迁移，三种代价不同
+```
+
+**三个方向都能说出一句话，这个概念才算真掌握。** 只能横向对比（「进程和线程的区别是……」）说明还停在背诵阶段——考试里一旦放进具体情境就答不上来。
+
+复习时间紧的话，优先走**纵向**：顺着「一个进程被创建、被调度、访存缺页、读文件、结束」这条线串一遍，能把四层全部带过，比按章节复习效率高得多。
+''')
 )
 
 print('os rest done')

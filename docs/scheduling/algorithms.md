@@ -37,7 +37,7 @@ summary: FCFS、SJF、优先级与轮转调度的规则、优缺点与典型计�
 <text class="ts" x="87" y="98" text-anchor="middle" dominant-baseline="middle">按策略排序</text>
 <text class="ts" x="237" y="79" text-anchor="middle" dominant-baseline="middle">选择</text>
 <text class="ts" x="237" y="98" text-anchor="middle" dominant-baseline="middle">调度算法</text>
-<text class="ts" x="387" y="79" text-anchor="middle" dominant-baseline="middle">分配CPU</text>
+<text class="ts" x="387" y="79" text-anchor="middle" dominant-baseline="middle">分配 CPU</text>
 <text class="ts" x="387" y="98" text-anchor="middle" dominant-baseline="middle">时间片/运行</text>
 <text class="ts" x="537" y="79" text-anchor="middle" dominant-baseline="middle">事件</text>
 <text class="ts" x="537" y="98" text-anchor="middle" dominant-baseline="middle">阻塞/完成</text>
@@ -97,14 +97,45 @@ summary: FCFS、SJF、优先级与轮转调度的规则、优缺点与典型计�
 
 ## 例子：RR 计算
 
-```text
-进程 A(5), B(3), C(2)，时间片 q=2，同时到达
+三个进程同时到达，运行时间 10、5、2（单位毫秒），一次上下文切换 0.1 ms。
 
-顺序：A(0-2) B(2-4) C(4-6) A(6-8) B(8-9) A(9-12)
-完成：A=12, B=9, C=6
-周转：A=12, B=9, C=6
-平均周转 = 9
+**时间片 q = 2：**
+
+```text
+0-2 P1 | 2-4 P2 | 4-6 P3✓ | 6-8 P1 | 8-10 P2 | 10-12 P1 | 12-13 P2✓ | 13-17 P1✓
+完成时刻：P1=17  P2=13  P3=6
+平均周转 = (17+13+6)/3 = 12.0 ms
+切换次数 = 8，开销 0.8 ms
+P3 首次被调度 = 第 4 ms
 ```
+
+**时间片 q = 5：**
+
+```text
+0-5 P1 | 5-10 P2✓ | 10-12 P3✓ | 12-17 P1✓
+完成时刻：P1=17  P2=10  P3=12
+平均周转 = 13.0 ms
+切换次数 = 3，开销 0.3 ms
+P3 首次被调度 = 第 10 ms
+```
+
+**退化成 FCFS（q 大于最长作业）：**
+
+```text
+平均周转 = (10+15+17)/3 = 14.0 ms，切换 2 次
+```
+
+三者放一起：
+
+| | q=2 | q=5 | FCFS |
+| --- | --- | --- | --- |
+| 平均周转 | 12.0 ms | 13.0 ms | 14.0 ms |
+| 切换开销 | 0.8 ms（4.7%） | 0.3 ms（1.8%） | 0.2 ms |
+| 短作业首次响应 | **4 ms** | 10 ms | 15 ms |
+
+**第三行才是 RR 真正买到的东西。** 平均周转那点差别其实不大，但短作业的响应时间差了近四倍——交互式系统在意的正是这一项。
+
+代价就是切换开销：q 再小到 0.5 ms，切换次数会涨到 34 次、开销 3.4 ms，占总时间两成。**所以时间片要大于「一次切换开销的几十倍」**，这是选 q 的下界。
 
 ## 深化：抢占与非抢占
 
@@ -117,13 +148,32 @@ summary: FCFS、SJF、优先级与轮转调度的规则、优缺点与典型计�
 
 ## 进阶：调度与公平性
 
-公平不是「人人运行时间相同」，而是满足策略目标：
+时间片长度是一个两头受限的参数：
 
-- 加权公平队列按权重分配 CPU 份额；
-- CFS 用虚拟运行时间（vruntime）选择最小者；
-- 实时任务用独立调度类，避免与普通任务竞争。
+<figure class="fig">
+<svg viewBox="0 0 760 272" class="dg" role="img" aria-label="图 3：时间片过短与过长各自带来的问题">
+<text class="th" x="380" y="28" text-anchor="middle">时间片两头都有坑，合适的区间不宽</text>
+<rect class="b4" x="40" y="62" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="81" text-anchor="middle" dominant-baseline="middle">太短，比如 0.5 ms</text>
+<text class="ta" x="250" y="86">响应极快，但两成时间花在切换上</text>
+<rect class="b2" x="40" y="108" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="127" text-anchor="middle" dominant-baseline="middle">适中，10 到 100 ms</text>
+<text class="ta" x="250" y="132">切换开销降到 1% 以下，响应仍可接受</text>
+<rect class="b4" x="40" y="154" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="173" text-anchor="middle" dominant-baseline="middle">太长，比如 1 s</text>
+<text class="ta" x="250" y="178">退化成先来先服务，交互体验崩掉</text>
+<text class="ta" x="380" y="214" text-anchor="middle">下界由切换开销定，上界由人能忍受的响应时间定</text>
+<rect class="bg" x="40" y="228" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="245" text-anchor="middle" dominant-baseline="middle">所以通用系统大多落在几十毫秒，刚好在两条线中间</text>
+</svg>
+<figcaption>图 3：这个参数没有「最优值」，只有一段两边都不难受的区间</figcaption>
+</figure>
 
-理解「调度类」能把课本算法与现代 Linux 对上。
+现代调度器（比如 Linux 的 CFS）干脆不再用固定时间片，改成**按权重分配 CPU 时间**：每个任务记录已经用掉的虚拟运行时间，调度器总是挑虚拟时间最小的那个。时间片变成一个派生量——任务越多，每个分到的越少，但有一个最小粒度兜底。
+
+这解决了固定时间片的一个硬伤：**任务数变化时，固定时间片要么响应变差，要么开销变大**。100 个任务、时间片 10 ms，一轮下来要 1 秒，交互任务等不起；时间片调到 1 ms，开销又上去了。按权重分配天然适应任务数的变化。
+
+**但公平不等于好。** 完全公平意味着交互任务和后台编译平分 CPU，而用户感知上前者重要得多。所以实际调度器还要加一层：给睡眠多、运行少的任务（通常就是交互任务）一点补偿，让它们醒来时能更快被调度。这就是「公平」和「体验」之间那点必要的不公平。
 
 ## 常见坑
 

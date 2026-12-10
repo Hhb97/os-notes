@@ -105,13 +105,41 @@ inode 存：文件类型、权限、大小、时间戳、链接计数、数据�
 
 ## 例子：路径解析
 
+打开 `/home/user/docs/a.txt`，内核要做多少次磁盘访问？
+
+**缓存全不命中的最坏情况：**
+
 ```text
-打开 /home/user/note.txt
-1. 根目录 inode → 找 home 目录项
-2. home inode → 找 user 目录项
-3. user inode → 找 note.txt 目录项 → 得到 inode 号
-4. 读 inode → 数据块地址 → 读文件
+1.  读根目录 / 的 inode              1 次
+2.  读 / 的数据块，找到 home 的 inode 号   1 次
+3.  读 home 的 inode                 1 次
+4.  读 home 的数据块，找 user         1 次
+5.  读 user 的 inode                 1 次
+6.  读 user 的数据块，找 docs         1 次
+7.  读 docs 的 inode                 1 次
+8.  读 docs 的数据块，找 a.txt        1 次
+9.  读 a.txt 的 inode                1 次
+10. 读 a.txt 的数据块                1 次
+                                   ────
+                                   10 次
 ```
+
+**每多一层目录，多两次磁盘访问。** 按 SSD 每次 100 μs 算，这一次 `open` 就是 1 ms——而文件内容只有最后一次。
+
+**有了 dentry 缓存之后：**
+
+```text
+前八步全部命中内存中的目录项缓存     约 1 μs
+只剩第 9、10 步真正读盘             约 200 μs
+```
+
+快了五倍，而且目录层级再深也不怎么增加成本。
+
+这解释了两件事：
+
+**一、为什么 dentry 缓存对文件系统性能影响这么大。** 它省掉的不是一次磁盘访问，是「每层目录两次」这个乘数。
+
+**二、为什么深目录树在冷缓存下特别慢。** 一个 `node_modules` 里几十万个文件、十几层目录的项目，第一次遍历要付的代价是 `文件数 × 层数 × 2` 次访问——这就是为什么首次构建那么慢，而第二次快得多。
 
 ## 深化：硬链接与软链接
 
@@ -124,13 +152,44 @@ inode 存：文件类型、权限、大小、时间戳、链接计数、数据�
 
 ## 进阶：日志文件系统
 
-直接在磁盘上改元数据，掉电可能导致不一致。日志文件系统先写日志再提交：
+文件系统最怕的不是慢，是崩在半路：
 
-- 元数据变更先写入日志区；
-- 写完日志再更新实际结构；
-- 崩溃后重放或回滚日志。
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 3：一次文件追加写涉及三处更新，崩在中间会导致不一致">
+<text class="th" x="380" y="28" text-anchor="middle">一次追加写，要改三个地方</text>
+<rect class="b1" x="40" y="62" width="200" height="40" rx="8"/>
+<text class="ts" x="140" y="82" text-anchor="middle" dominant-baseline="middle">① 分配一个数据块</text>
+<line class="l" x1="240" y1="82" x2="258" y2="82" marker-end="url(#arr)"/>
+<rect class="b1" x="260" y="62" width="200" height="40" rx="8"/>
+<text class="ts" x="360" y="82" text-anchor="middle" dominant-baseline="middle">② 写数据进去</text>
+<line class="l" x1="460" y1="82" x2="478" y2="82" marker-end="url(#arr)"/>
+<rect class="b1" x="480" y="62" width="240" height="40" rx="8"/>
+<text class="ts" x="600" y="82" text-anchor="middle" dominant-baseline="middle">③ 更新 inode 的大小与指针</text>
+<line class="la" x1="360" y1="102" x2="360" y2="128" marker-end="url(#arr-a)"/>
+<rect class="b4" x="230" y="132" width="300" height="40" rx="8"/>
+<text class="ts" x="380" y="152" text-anchor="middle" dominant-baseline="middle">在这里崩溃：块被占了，但没人指向它</text>
+<text class="ta" x="380" y="196" text-anchor="middle">结果是空间泄漏，fsck 要全盘扫描才能发现</text>
+<rect class="bg" x="40" y="210" width="680" height="62" rx="9"/>
+<text class="th" x="380" y="230" text-anchor="middle">日志的做法：先把「打算做什么」写下来</text>
+<text class="ts" x="380" y="252" text-anchor="middle">崩溃后重放日志即可，不用全盘扫描</text>
+<text class="ts" x="380" y="268" text-anchor="middle">代价是同一份元数据要写两次</text>
+</svg>
+<figcaption>图 3：三步之间的任意一个断点，都对应一种不一致状态</figcaption>
+</figure>
 
-这用「顺序写」换取一致性，是文件系统可靠性的核心机制。
+**没有日志时，崩溃后要靠 fsck 全盘扫描**——检查每个块是否被引用、每个 inode 的链接数对不对。一块 10 TB 的盘扫一次可能要几小时，而这几小时里服务是不可用的。
+
+日志把恢复时间从「和磁盘容量成正比」变成「和日志长度成正比」，通常几秒钟。代价是写放大：
+
+| 日志模式 | 写什么进日志 | 安全性 | 写放大 |
+| --- | --- | --- | --- |
+| `journal` | 元数据 + 数据 | 最高 | 2 倍 |
+| `ordered`（默认） | 只记元数据，但保证数据先落盘 | 高 | 约 1.1 倍 |
+| `writeback` | 只记元数据，不保证顺序 | 低 | 最小 |
+
+**`ordered` 是默认值，而它的巧妙之处在那个「保证数据先落盘」**：元数据日志提交之前，对应的数据块必须已经写下去了。这样即使崩在中间，也不会出现「inode 指向一个还没写数据的块」——那种情况会让用户读到别人的旧数据，是比空间泄漏严重得多的问题。
+
+**日志结构文件系统（LFS）走的是另一条路**：干脆把整个文件系统当成一个只追加的日志，所有写都变成顺序写。这在机械盘时代很有吸引力（顺序写比随机写快几十倍），代价是要不停做垃圾回收——**而这套思路后来在固态盘的 FTL 和 LSM-Tree 存储引擎里被完整继承了下来**。
 
 ## 常见坑
 
