@@ -19,7 +19,7 @@ summary: 死锁四个必要条件、预防/避免/检测/恢复策略，以及�
 4. **循环等待**：存在进程—资源的环形链。
 
 <figure class="fig">
-<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 2：资源分配图中进程与资源构成的环形等待">
+<svg viewBox="0 0 760 240" class="dg" role="img" aria-label="图 1：资源分配图中进程与资源构成的环形等待">
 <text class="th" x="380" y="34" text-anchor="middle">资源分配图里的环 = 循环等待</text>
 <rect class="b1" x="160" y="70" width="110" height="40" rx="9"/>
 <text class="tb" x="215" y="90" text-anchor="middle" dominant-baseline="middle">P1</text>
@@ -40,7 +40,7 @@ summary: 死锁四个必要条件、预防/避免/检测/恢复策略，以及�
 <rect class="bg" x="40" y="210" width="680" height="28" rx="9"/>
 <text class="ts" x="380" y="224" text-anchor="middle" dominant-baseline="middle">每类资源只有一个实例时，有环就是死锁；多实例时环只是必要条件</text>
 </svg>
-<figcaption>图 2：画出资源分配图，循环等待就从抽象条件变成看得见的环</figcaption>
+<figcaption>图 1：画出资源分配图，循环等待就从抽象条件变成看得见的环</figcaption>
 </figure>
 
 四个条件里最直观的是**循环等待**——画出资源分配图，它就从抽象条件变成一个看得见的环。
@@ -50,7 +50,7 @@ summary: 死锁四个必要条件、预防/避免/检测/恢复策略，以及�
 > 注意有环不一定死锁：**每类资源只有一个实例时，有环就是死锁**；若某类资源有多个实例，环只是必要条件，还要看能不能找到安全序列。
 
 <figure class="fig">
-<svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 1：银行家算法的请求检查流程">
+<svg viewBox="0 0 760 210" class="dg" role="img" aria-label="图 2：银行家算法的请求检查流程">
 <text class="ts" x="380" y="24" text-anchor="middle">银行家只保证「永远不会不安全」</text>
 <rect class="b1" x="25" y="66" width="125" height="44" rx="9"/>
 <rect class="b2" x="175" y="66" width="125" height="44" rx="9"/>
@@ -74,7 +74,7 @@ summary: 死锁四个必要条件、预防/避免/检测/恢复策略，以及�
 <rect class="bg" x="20" y="178" width="720" height="24" rx="7"/>
 <text class="ts" x="380" y="190" text-anchor="middle" dominant-baseline="middle">Need=Max-Allocation · 安全序列存在才分配</text>
 </svg>
-<figcaption>图 1：银行家算法的请求检查流程</figcaption>
+<figcaption>图 2：银行家算法的请求检查流程</figcaption>
 </figure>
 
 ## 二、四种策略
@@ -104,15 +104,36 @@ summary: 死锁四个必要条件、预防/避免/检测/恢复策略，以及�
 
 ## 例子：安全性检查示例
 
-```text
-Available = (2,1,0)
-P1 Need=(1,0,0) Alloc=(1,0,1)
-P2 Need=(0,1,1) Alloc=(0,1,0)
+三类资源 A=10、B=5、C=7，当前 Available = (3,3,2)：
 
-Work=(2,1,0) → P1 可完成 → Work=(3,1,1)
-             → P2 可完成 → Work=(3,2,1)
-安全序列 <P1,P2>，状态安全。
+```text
+      Allocation    Max       Need
+P0     0 1 0       7 5 3     7 4 3
+P1     2 0 0       3 2 2     1 2 2
+P2     3 0 2       9 0 2     6 0 0
+P3     2 1 1       2 2 2     0 1 1
+P4     0 0 2       4 3 3     4 3 1
 ```
+
+逐个试，找能被满足的进程：
+
+```text
+Available (3,3,2)
+  P1 需要 (1,2,2) ≤ (3,3,2)  → 可以，跑完归还 → (5,3,2)
+  P3 需要 (0,1,1) ≤ (5,3,2)  → 可以，跑完归还 → (7,4,3)
+  P4 需要 (4,3,1) ≤ (7,4,3)  → 可以，跑完归还 → (7,4,5)
+  P2 需要 (6,0,0) ≤ (7,4,5)  → 可以，跑完归还 → (10,4,7)
+  P0 需要 (7,4,3) ≤ (10,4,7) → 可以
+安全序列：P1 → P3 → P4 → P2 → P0
+```
+
+**找到一条就够，不用找全部。** 存在任意一条安全序列，这个状态就是安全的。
+
+两个常被问住的点：
+
+**「安全」不等于「不会死锁」，而是「一定不会」。** 它是充分条件：安全状态一定不死锁；不安全状态**未必**死锁，只是系统不敢冒这个险。所以银行家算法是偏保守的——它会拒绝一些其实没问题的请求。
+
+**这个算法为什么几乎没有真实系统在用？** 三个硬条件：要预先知道每个进程的最大需求（现实中拿不到）、资源种类和数量要固定（现实中设备会插拔）、每次请求都要跑一遍 O(n²m) 的检查（请求频繁时开销大）。**三条在通用系统里一条都不成立。**
 
 ## 深化：银行家的限制
 
@@ -125,16 +146,36 @@ Work=(2,1,0) → P1 可完成 → Work=(3,1,1)
 
 ## 进阶：实际系统的选择
 
-现代通用操作系统通常不做完整银行家算法，因为最大需求难以预知且开销高。
+教科书讲四种死锁处理策略，真实系统的采用情况很不均匀：
 
-常见做法：
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 3：四种死锁处理策略在真实系统中的实际采用情况">
+<text class="th" x="380" y="28" text-anchor="middle">四种策略，通用系统只用了两种</text>
+<rect class="b2" x="40" y="62" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="81" text-anchor="middle" dominant-baseline="middle">预防：破坏四条件</text>
+<text class="ta" x="250" y="86">部分采用，比如规定加锁顺序</text>
+<rect class="b4" x="40" y="108" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="127" text-anchor="middle" dominant-baseline="middle">避免：银行家算法</text>
+<text class="ta" x="250" y="132">几乎不用，前提条件拿不到</text>
+<rect class="b3" x="40" y="154" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="173" text-anchor="middle" dominant-baseline="middle">检测与恢复</text>
+<text class="ta" x="250" y="178">数据库在用，回滚代价可控</text>
+<rect class="b2" x="40" y="200" width="190" height="38" rx="8"/>
+<text class="ts" x="135" y="219" text-anchor="middle" dominant-baseline="middle">鸵鸟策略：不管</text>
+<text class="ta" x="250" y="224">通用操作系统的实际选择</text>
+<text class="ta" x="380" y="258" text-anchor="middle">因为死锁在通用系统里很罕见，而预防的代价天天都在付</text>
+</svg>
+<figcaption>图 3：选哪一种，取决于「出一次事的代价」与「天天防着的代价」哪个大</figcaption>
+</figure>
 
-- 资源有序分配破坏循环等待；
-- 超时与重试打破死锁；
-- 检测后重启服务或撤销事务；
-- 数据库用 wait-for graph 检测死锁。
+**数据库为什么能用检测与恢复？** 因为它有两个通用操作系统没有的条件：
 
-理解银行家算法的价值在于掌握「安全状态」这一思想。
+- **事务天然可回滚。** 选一个牺牲者撤销，代价是重做一次事务，几毫秒的事。而操作系统杀掉一个进程，用户的工作就没了。
+- **等待图是现成的。** 锁管理器本来就知道谁在等谁的锁，建图几乎零成本。操作系统要跟踪所有资源的等待关系，开销大得多。
+
+所以数据库通常每隔几百毫秒跑一次死锁检测，发现环就挑**回滚代价最小**的事务杀掉——选谁也是一个策略：按已执行时间、按持有锁数量、按修改行数，各家实现不同。
+
+**而应用代码里真正有效的是「预防」那一行，而且只用一条：统一加锁顺序。** 四个必要条件里，互斥和占有不放都很难破坏（业务逻辑要求的），不可抢占也不好破坏，唯独「循环等待」可以通过约定加锁顺序来消除——**给所有锁编号，永远按升序获取**，这一条简单、零运行时开销，而且能防住绝大多数真实死锁。
 
 ## 常见坑
 

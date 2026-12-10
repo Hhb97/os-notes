@@ -1,6 +1,6 @@
 ---
 level: 进阶
-tags: [信号量, PV操作, 管程, 条件变量]
+tags: [信号量, PV 操作, 管程, 条件变量]
 summary: 信号量与管程的机制与用法，理解二元信号量、计数信号量与条件变量各自的适用场景。
 ---
 
@@ -107,20 +107,42 @@ Java 的 `synchronized` 就是管程思路的直接体现——你不用写"释�
 
 ## 例子：生产者消费者骨架
 
-```c
-semaphore empty = N, full = 0, mutex = 1;
+三个信号量，顺序错一个就死锁：
 
-producer() {
-  P(empty); P(mutex);
-  buffer[in] = item; in = (in+1)%N;
-  V(mutex); V(full);
-}
-consumer() {
-  P(full); P(mutex);
-  item = buffer[out]; out = (out+1)%N;
-  V(mutex); V(empty);
-}
+```c
+semaphore mutex = 1;    // 互斥访问缓冲区
+semaphore empty = N;    // 空槽数
+semaphore full  = 0;    // 满槽数
+
+// 生产者                       // 消费者
+P(empty);                      P(full);
+P(mutex);                      P(mutex);
+  put(item);                     item = get();
+V(mutex);                      V(mutex);
+V(full);                       V(empty);
 ```
+
+**把生产者的前两行调换会怎样：**
+
+```c
+P(mutex);      // 先拿锁
+P(empty);      // 再等空槽
+```
+
+缓冲区满时，生产者**拿着 mutex 阻塞在 P(empty) 上**。消费者想取走一个腾出空位，但它第二步要 P(mutex)——而 mutex 在生产者手里。两边互相等，死锁。
+
+整个过程大约是这样：
+
+```text
+缓冲区满（empty = 0，full = N）
+生产者  P(mutex) 成功 → P(empty) 阻塞，mutex 没还
+消费者  P(full)  成功 → P(mutex) 阻塞
+两个都在等对方手里的东西，谁也醒不过来
+```
+
+**规律可以总结成一句：资源信号量要在互斥信号量外面。** 换句话说，`P(mutex)` 必须是最后一个 P，`V(mutex)` 必须是第一个 V。
+
+这条规律的道理在于：**持有锁的时候绝不能阻塞在另一个可能长期不可用的东西上**。它不只适用于信号量——数据库事务里「持有行锁时去调外部接口」、业务代码里「持有锁时去申请连接池」，都是同一个错误的不同外衣。
 
 ## 深化：wait 必须在循环中
 
@@ -133,11 +155,48 @@ consumer() {
 
 ## 进阶：信号量与条件变量不是一回事
 
-信号量带"记忆"：V 发生在 P 之前，信号不会丢失（计数增加）。
+两者长得像，但有一个决定性差别：
 
-条件变量不记忆：signal 时没有等待者，通知就丢失了。因此条件判断必须在锁内完成，并用 while 循环。
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 3：信号量有计数状态而条件变量没有">
+<text class="th" x="380" y="28" text-anchor="middle">一个有记忆，一个没有</text>
+<rect class="bg" x="30" y="52" width="330" height="150" rx="10"/>
+<text class="th" x="195" y="74" text-anchor="middle">信号量</text>
+<text class="ts" x="195" y="104" text-anchor="middle">内部有一个计数器</text>
+<text class="ts" x="195" y="128" text-anchor="middle">先 V 后 P，计数留着，P 不会阻塞</text>
+<text class="ts" x="195" y="152" text-anchor="middle">信号不会丢</text>
+<text class="ta" x="195" y="180" text-anchor="middle">适合「数资源个数」</text>
+<rect class="bg" x="400" y="52" width="330" height="150" rx="10"/>
+<text class="th" x="565" y="74" text-anchor="middle">条件变量</text>
+<text class="ts" x="565" y="104" text-anchor="middle">没有任何内部状态</text>
+<text class="ts" x="565" y="128" text-anchor="middle">signal 时没人在等，这次信号就没了</text>
+<text class="ts" x="565" y="152" text-anchor="middle">必须配一个外部谓词</text>
+<text class="ta" x="565" y="180" text-anchor="middle">适合「等某个条件成立」</text>
+<text class="ta" x="380" y="226" text-anchor="middle">所以条件变量永远要写成 while 循环，不能用 if</text>
+<rect class="bg" x="40" y="240" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="257" text-anchor="middle" dominant-baseline="middle">因为被唤醒不等于条件成立，可能是虚假唤醒或被别人抢先</text>
+</svg>
+<figcaption>图 3：丢信号这件事，是两者最大也最容易踩的差别</figcaption>
+</figure>
 
-这个差异解释了为什么用信号量实现某些同步更简单，而条件变量需要配合状态变量。
+「条件变量没有记忆」这一条，决定了它的标准用法：
+
+```c
+pthread_mutex_lock(&m);
+while (!condition) {              // 一定是 while，不是 if
+    pthread_cond_wait(&cv, &m);
+}
+// 这里 condition 一定成立，而且还持有锁
+pthread_mutex_unlock(&m);
+```
+
+三个为什么：
+
+- **为什么要 `while`。** 被唤醒不代表条件成立——可能是虚假唤醒（允许发生），也可能是被唤醒后、拿到锁之前又被别的线程抢走了资源。醒来必须重新检查。
+- **为什么 `wait` 要传锁进去。** 它要原子地「释放锁 + 进入等待」。如果分两步做，中间的窗口里 signal 可能发生，而这个信号就丢了。
+- **为什么谓词要用锁保护。** 检查条件和进入等待必须在同一个临界区里，否则同样有丢信号的窗口。
+
+**信号量不需要这些，因为它自己就是那个状态。** 代价是表达能力弱一些：它只能数个数，表达不了「队列非空且缓冲区未满且没有其他写者」这类复合条件——那种场景就只能用条件变量（或者多个信号量拼，而拼多了就容易出现上一节那种顺序死锁）。
 
 ## 常见坑
 

@@ -7,7 +7,7 @@ summary: 进程与线程的区别、进程控制块 PCB 的内容，以及为什
 # 进程与线程
 
 > [!ABSTRACT] 一句话版本
-> - 进程是资源分配的基本单位，线程是CPU调度的基本单位。
+> - 进程是资源分配的基本单位，线程是 CPU 调度的基本单位。
 > - 同一进程的线程共享地址空间、文件描述符等资源，但各有独立栈与寄存器上下文。
 > - 进程切换要换地址空间；线程切换不换，因此更轻。
 
@@ -101,13 +101,21 @@ summary: 进程与线程的区别、进程控制块 PCB 的内容，以及为什
 
 ## 例子：创建线程
 
-```c
-pthread_t tid;
-pthread_create(&tid, NULL, worker, arg);  // 共享进程地址空间
-pthread_join(tid, NULL);                 // 等待结束
-```
+创建一个执行单元，三种方式的开销差两个数量级：
 
-若 worker 修改全局计数器，必须加锁或使用原子操作。
+| 方式 | 典型耗时 | 要做什么 | 栈空间 |
+| --- | --- | --- | --- |
+| `fork` 新进程 | 约 100 μs | 复制页表、文件描述符表、信号表 | 独立地址空间 |
+| `pthread_create` | 约 10 μs | 分配栈、注册到调度器 | 默认 8 MB（虚拟） |
+| 协程 / 用户态线程 | 约 0.1 μs | 分配一小块栈，纯用户态 | 几 KB，可增长 |
+
+**`fork` 那 100 μs 里，大头是页表复制。** 写时复制（COW）已经省掉了数据页的拷贝，但页表本身还是要复制一份——进程地址空间越大，`fork` 越慢。一个占用 10 GB 内存的进程 `fork` 一次可能要几毫秒。
+
+这就是 `vfork` 和 `posix_spawn` 存在的理由：如果 `fork` 之后马上 `exec`，那份页表复制完全白做。
+
+**线程的 8 MB 栈是虚拟地址空间，不是物理内存。** 实际只在用到时才分配物理页，所以一千个线程不会真的吃掉 8 GB。但虚拟地址空间在 32 位系统上是稀缺的——3 GB 用户空间除以 8 MB，理论上限只有 380 个线程，这是 32 位时代线程数受限的直接原因。
+
+**协程那 0.1 μs 的代价是：它不是内核调度实体。** 一个协程阻塞在系统调用上，整个载体线程都会被挂起。所以协程框架必须把所有阻塞调用换成异步的——**这条约束才是协程真正的成本**，而不是那点切换开销。
 
 ## 深化：线程不是越多越好
 
@@ -120,11 +128,48 @@ pthread_join(tid, NULL);                 // 等待结束
 
 ## 进阶：用户级线程与内核级线程
 
-用户级线程（ULT）由用户态库调度，内核看不到，切换快但一个阻塞会阻塞整个进程。
+三种线程模型的区别，全在「内核看得见几个」：
 
-内核级线程（KLT）由内核调度，阻塞不影响同进程其他线程，但切换需要陷入内核。
+<figure class="fig">
+<svg viewBox="0 0 760 282" class="dg" role="img" aria-label="图 3：一对一、多对一与多对多三种线程模型">
+<text class="th" x="380" y="28" text-anchor="middle">内核看得见几个，决定了阻塞时会发生什么</text>
+<rect class="bg" x="27" y="52" width="226" height="150" rx="10"/>
+<text class="th" x="140" y="74" text-anchor="middle">一对一</text>
+<text class="ts" x="140" y="104" text-anchor="middle">每个用户线程对应一个内核线程</text>
+<text class="ts" x="140" y="128" text-anchor="middle">阻塞只影响它自己</text>
+<text class="ts" x="140" y="152" text-anchor="middle">能真正并行</text>
+<text class="ta" x="140" y="180" text-anchor="middle">主流做法</text>
+<rect class="bg" x="267" y="52" width="226" height="150" rx="10"/>
+<text class="th" x="380" y="74" text-anchor="middle">多对一</text>
+<text class="ts" x="380" y="104" text-anchor="middle">多个用户线程共用一个内核线程</text>
+<text class="ts" x="380" y="128" text-anchor="middle">一个阻塞，全部卡住</text>
+<text class="ts" x="380" y="152" text-anchor="middle">用不了多核</text>
+<text class="ta" x="380" y="180" text-anchor="middle">切换最快</text>
+<rect class="bg" x="507" y="52" width="226" height="150" rx="10"/>
+<text class="th" x="620" y="74" text-anchor="middle">多对多</text>
+<text class="ts" x="620" y="104" text-anchor="middle">M 个用户线程映射到 N 个内核线程</text>
+<text class="ts" x="620" y="128" text-anchor="middle">阻塞时可换载体</text>
+<text class="ts" x="620" y="152" text-anchor="middle">调度器要做两层</text>
+<text class="ta" x="620" y="180" text-anchor="middle">协程运行时走这条</text>
+<text class="ta" x="380" y="226" text-anchor="middle">多对一的致命伤：一次文件读就能让整个进程停住</text>
+<rect class="bg" x="40" y="240" width="680" height="34" rx="9"/>
+<text class="ts" x="380" y="257" text-anchor="middle" dominant-baseline="middle">所以协程运行时必须把阻塞调用全部换成异步的</text>
+</svg>
+<figcaption>图 3：第二列的问题不是「慢」，是一个线程能拖垮全部</figcaption>
+</figure>
 
-现代实现多为混合模型：多个用户线程映射到若干内核线程。
+**多对多是协程方案的本质形态。** Go 的 goroutine、Java 的虚拟线程、各种协程库，都是在若干个内核线程上调度大量用户态执行单元。它们能成立，靠的是运行时把阻塞点全部接管了：
+
+```text
+网络 IO   → 底层换成 epoll，协程挂起而不是线程阻塞
+休眠      → 换成定时器，不调 sleep
+锁        → 换成运行时自己的实现，不用 pthread_mutex
+文件 IO   → 最难的一块，很多运行时至今靠线程池兜底
+```
+
+最后一行是现实中的缺口：**文件 I/O 在多数系统上没有真正的异步接口**（`io_uring` 出现之前尤其如此），所以协程运行时通常把文件操作丢给一个独立的线程池。这意味着大量文件操作时，协程的优势会显著缩水。
+
+判断一个协程方案靠不靠谱，看的就是这张表：**有没有哪一类阻塞调用是它没接管的**。漏掉一类，用户就会在某个场景下遇到「明明是协程，怎么全卡住了」。
 
 ## 常见坑
 
